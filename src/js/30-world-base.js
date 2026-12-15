@@ -163,8 +163,12 @@ function resolveSolids(pos, radius) {
     const isl = World.islands[i];
     const dx = pos.x - isl.x, dz = pos.z - isl.z;
     const d = Math.hypot(dx, dz);
-    const lim = isl.walkR + radius + 0.14;
-    if (d < lim && pos.y < isl.topFn(pos.x, pos.z) - 0.65) {
+    const top = isl.topFn(pos.x, pos.z);
+    if (pos.y >= top - 0.65) continue;
+    const tDepth = clamp((top - pos.y - 0.3) / (isl.r * 1.3), 0, 1);
+    const hullR = isl.walkR * (1 - Math.pow(tDepth, 1.22) * 0.8);
+    const lim = hullR + radius + 0.14;
+    if (d < lim) {
       if (d < 1e-4) { pos.x += lim; }
       else { const k = (lim - d) / d; pos.x += dx * k; pos.z += dz * k; }
     }

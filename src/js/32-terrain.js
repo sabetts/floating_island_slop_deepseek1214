@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------------------
 // Island terrain meshes + generic nature helpers
 // ---------------------------------------------------------------------------
-function addKeepOut(isl, x, z, r) { isl.keepOut.push({ x, z, r }); }
-function keepOutFree(isl, x, z, margin) {
+function addKeepOut(isl, x, z, r, soft) { isl.keepOut.push({ x, z, r, soft: !!soft }); }
+function keepOutFree(isl, x, z, margin, allowSoft) {
   for (const k of isl.keepOut) {
+    if (allowSoft && k.soft) continue;
     const d = Math.hypot(x - k.x, z - k.z);
     if (d < k.r + (margin || 0)) return false;
   }

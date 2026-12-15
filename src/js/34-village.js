@@ -225,8 +225,8 @@ function buildFenceRect(mb, isl, cx, cz, hx, hz, rot, gateSide) {
     const wa = l2w(a[0], a[1], cx, cz, rot), wb = l2w(b[0], b[1], cx, cz, rot);
     if (gateSide === i) {
       const mid = [wa[0] + (wb[0] - wa[0]) * 0.5, wa[1] + (wb[1] - wa[1]) * 0.5];
-      const g0 = [wa[0] + (mid[0] - wa[0]) * 0.62, wa[1] + (mid[1] - wa[1]) * 0.62];
-      const g1 = [wb[0] + (mid[0] - wb[0]) * 0.62, wb[1] + (mid[1] - wb[1]) * 0.62];
+      const g0 = [wa[0] + (mid[0] - wa[0]) * 0.36, wa[1] + (mid[1] - wa[1]) * 0.36];
+      const g1 = [wb[0] + (mid[0] - wb[0]) * 0.36, wb[1] + (mid[1] - wb[1]) * 0.36];
       buildFenceLine(mb, isl, wa[0], wa[1], g0[0], g0[1]);
       buildFenceLine(mb, isl, g1[0], g1[1], wb[0], wb[1]);
     } else buildFenceLine(mb, isl, wa[0], wa[1], wb[0], wb[1]);

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Nature scattering, clouds, golden relic mesh
 // ---------------------------------------------------------------------------
-function scatterPoints(isl, rng, count, minR, maxR, margin, spacing) {
+function scatterPoints(isl, rng, count, minR, maxR, margin, spacing, allowSoft) {
   const pts = [];
   let tries = 0;
   const minD = minR === undefined ? isl.r * 0.1 : minR;
@@ -11,7 +11,7 @@ function scatterPoints(isl, rng, count, minR, maxR, margin, spacing) {
     const a = rng() * TAU, d = minD + Math.sqrt(rng()) * (maxD - minD);
     const x = isl.x + Math.cos(a) * d, z = isl.z + Math.sin(a) * d;
     if (Math.hypot(x - isl.x, z - isl.z) > maxD) continue;
-    if (!keepOutFree(isl, x, z, margin || 0)) continue;
+    if (!keepOutFree(isl, x, z, margin || 0, allowSoft)) continue;
     let ok = true;
     for (const p of pts) if (Math.hypot(p[0] - x, p[1] - z) < (spacing || 0)) { ok = false; break; }
     if (!ok) continue;
@@ -47,7 +47,7 @@ function scatterRocks(mb, isl, rng, count, opts) {
 }
 
 function scatterMoss(mb, isl, rng, count, margin) {
-  const pts = scatterPoints(isl, rng, count, isl.r * 0.15, isl.r * 0.93, margin === undefined ? 0.6 : margin, 1.6);
+  const pts = scatterPoints(isl, rng, count, isl.r * 0.15, isl.r * 0.93, margin === undefined ? 0.6 : margin, 1.6, true);
   for (const p of pts) addMossPatch(mb, p[0], isl.topFn(p[0], p[1]), p[1], 0.45 + rng() * 0.65, rng() * 99, [0.78 + rng() * 0.12, 0.93, 0.76]);
 }
 
@@ -56,14 +56,14 @@ function scatterGrass(mb, isl, rng, count, opts) {
   for (let i = 0; i < count; i++) {
     const a = rng() * TAU, d = Math.sqrt(rng()) * isl.r * 0.93;
     const x = isl.x + Math.cos(a) * d, z = isl.z + Math.sin(a) * d;
-    if (!keepOutFree(isl, x, z, 0.1)) continue;
+    if (!keepOutFree(isl, x, z, 0.1, true)) continue;
     addGrassTuft(mb, x, isl.topFn(x, z), z, rng, opts.height || 0.52, opts.col);
   }
 }
 
 const FLOWER_COLS = [[1.15, 1.05, 0.78], [1.15, 0.82, 0.86], [0.88, 0.82, 1.22], [1.15, 0.82, 0.52], [0.95, 0.95, 1.22]];
 function scatterFlowers(mb, isl, rng, count, cols, margin) {
-  const pts = scatterPoints(isl, rng, count, isl.r * 0.12, isl.r * 0.92, margin === undefined ? 0.5 : margin, 0.6);
+  const pts = scatterPoints(isl, rng, count, isl.r * 0.12, isl.r * 0.92, margin === undefined ? 0.5 : margin, 0.6, true);
   for (const p of pts) addFlower(mb, p[0], isl.topFn(p[0], p[1]), p[1], rng, (cols || FLOWER_COLS)[Math.floor(rng() * (cols || FLOWER_COLS).length)]);
 }
 

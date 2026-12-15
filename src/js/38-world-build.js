@@ -134,9 +134,9 @@ function buildWorld() {
   const mainPond = buildMainPond(MB, mainIsl, rngF);
 
   // main nature
-  addKeepOut(mainIsl, 0, 28.0, 4.2);
-  addKeepOut(mainIsl, 5.5, 21.3, 5.8);
-  addKeepOut(mainIsl, 2.2, 15.2, 2.0);
+  addKeepOut(mainIsl, 0, 28.0, 4.2, true);
+  addKeepOut(mainIsl, 5.5, 21.3, 5.8, true);
+  addKeepOut(mainIsl, 2.2, 15.2, 2.0, true);
   const rngM = makeRng(1011);
   {
     const t1 = [-4, -23]; addTree(MB, t1[0], mainIsl.topFn(t1[0], t1[1]), t1[1], rngM, 'oak', { scale: 1.65, leafCol: [0.86, 1.08, 0.74] }); addKeepOut(mainIsl, t1[0], t1[1], 3.2);
@@ -307,8 +307,7 @@ function buildWorld() {
   World.ambientEmitters = { smoke: World.smokeEmitters, flames: World.flames };
   // water zones for splash audio/fx
   World.waterZones = [
-    { x: mainIsl.x - 16, z: mainIsl.z + 13, r: 4.2, y: mainIsl.y - 0.2 },
-    { x: 0, z: 0, r: 0, y: 0 }
+    { x: mainIsl.x - 16, z: mainIsl.z + 13, r: 4.2, y: mainIsl.y - 0.2 }
   ];
   for (let d = 3.8; d <= 12.2; d += 1.0) {
     World.waterZones.push({ x: (mainIsl.x - 16) - 0.6 * d, z: (mainIsl.z + 13) + 0.8 * d, r: 1.45, y: mainIsl.y - 0.22 });

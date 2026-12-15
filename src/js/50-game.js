@@ -269,7 +269,8 @@ function updateGame(dt) {
     for (const g of World.ghosts) { const gp = ghostPos(g, t); const d = Math.hypot(Player.pos.x - gp.x, Player.pos.y + 1 - gp.y, Player.pos.z - gp.z); if (d < nd) nd = d; }
     if (nd < 16 && Game.started) AudioSys.ghost();
   }
-  updateResumeHint();
+  Game.uiT = (Game.uiT || 0) - dt;
+  if (Game.uiT <= 0) { Game.uiT = 0.2; updateResumeHint(); }
 
   // flash overlay
   const flash = document.getElementById('flash');
@@ -355,6 +356,7 @@ function renderStaticShadow() {
     gl.uniform1f(sp.u.uClipZ, 1e9);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, R.W, R.H);
 }
 
 function renderDynamicShadow() {
@@ -398,7 +400,7 @@ function computeLights() {
   if (Game.bridgeForming) {
     const br = World.bridge;
     const tt = clamp((Game.bridgeBandZ - br.z0) / (br.z1 - br.z0), 0, 1);
-    setL(3, 0, br.yAt(tt) + 1.2, Game.bridgeBandZ, 22, [1.0, 0.78, 0.4], 1.5);
+    setL(3, 0, br.yAt(tt) + 1.2, Game.bridgeBandZ, 18, [1.0, 0.78, 0.4], 1.0);
   } else {
     let best = null, bd = 1e9;
     for (const t of World.treasures) {
@@ -469,7 +471,7 @@ function renderFrame() {
   gl.uniform1f(mp.u.uClipZ, 1e9);
   gl.uniform1f(mp.u.uBandZ, Game.bridgeBandZ);
   const bi = Game.bridgeBandI;
-  gl.uniform3f(mp.u.uBandCol, 1.4 * bi, 1.05 * bi, 0.5 * bi);
+  gl.uniform3f(mp.u.uBandCol, 0.95 * bi, 0.7 * bi, 0.34 * bi);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.atlas); gl.uniform1i(mp.u.uAtlas, 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.shadow.tex); gl.uniform1i(mp.u.uShadow, 2);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.shadowDyn.tex); gl.uniform1i(mp.u.uShadowDyn, 3);
