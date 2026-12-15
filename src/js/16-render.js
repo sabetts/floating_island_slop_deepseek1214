@@ -124,7 +124,7 @@ function initRenderer(canvas) {
 
 function resizeRenderer() {
   if (!R.gl) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
   const w = Math.max(1, Math.floor(window.innerWidth * dpr));
   const h = Math.max(1, Math.floor(window.innerHeight * dpr));
   if (R.canvas.width !== w || R.canvas.height !== h) {

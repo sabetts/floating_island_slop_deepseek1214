@@ -134,6 +134,7 @@ function buildWorld() {
   const mainPond = buildMainPond(MB, mainIsl, rngF);
 
   // main nature
+  addKeepOut(mainIsl, 0, 27.4, 2.6);
   const rngM = makeRng(1011);
   {
     const t1 = [-4, -23]; addTree(MB, t1[0], mainIsl.topFn(t1[0], t1[1]), t1[1], rngM, 'oak', { scale: 1.65, leafCol: [0.86, 1.08, 0.74] }); addKeepOut(mainIsl, t1[0], t1[1], 3.2);
@@ -298,7 +299,7 @@ function buildWorld() {
   World.info = {
     mainIsl, towerIsl, templeIsl, caveIsl, cryptIsl,
     tower: towerInfo, temple: templeInfo, cave: caveInfo, crypt: cryptInfo, pond: mainPond,
-    spawn: { x: 3, y: mainIsl.topFn(3, 14), z: 14, yaw: -0.464 },
+    spawn: { x: 2.2, y: mainIsl.topFn(2.2, 15.2), z: 15.2, yaw: -0.47 },
     lights: { cave: caveInfo.light, temple: templeInfo.light, crypt: cryptInfo.light }
   };
   World.ambientEmitters = { smoke: World.smokeEmitters, flames: World.flames };

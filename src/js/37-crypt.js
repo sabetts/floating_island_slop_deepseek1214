@@ -256,7 +256,7 @@ function buildBridge(mainIsl, cryptIsl) {
     const zc = z0 + L * tc, yc = yAt(tc);
     const ang = Math.atan(dyAt(tc) / L);
     mb.push(m4mul(m4translate(0, yc, zc), m4rotX(-ang)));
-    mb.box(0, -0.2, 0, 4.5, 0.4, segL + 0.08, TILE.MARBLE, [0.93, 0.86, 0.72], { uvScale: 2.2, emit: 0.02, topCol: [0.96, 0.89, 0.74] });
+    mb.box(0, -0.2, 0, 4.5, 0.4, segL + 0.08, TILE.MARBLE, [0.96, 0.84, 0.64], { uvScale: 2.2, emit: 0.03, topCol: [1.0, 0.89, 0.68] });
     for (const sx of [-1.9, 1.9]) mb.box(sx, 0.01, 0, 0.36, 0.1, segL * 0.95, TILE.GOLD, [1.08, 0.9, 0.52], { emit: 0.38, uvScale: 1.4, shade: false });
     if (i % 2 === 0) mb.box(0, 0.006, 0, 0.55, 0.07, segL * 0.6, TILE.GOLD, [1.12, 0.93, 0.55], { emit: 0.6, uvScale: 1.0, shade: false });
     for (const sx of [-2.2, 2.2]) mb.box(sx, -0.02, 0, 0.22, 0.42, segL + 0.05, TILE.STONE, [0.96, 0.9, 0.8], { uvScale: 1.8 });

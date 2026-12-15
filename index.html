@@ -1408,7 +1408,7 @@ function initRenderer(canvas) {
 
 function resizeRenderer() {
   if (!R.gl) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
   const w = Math.max(1, Math.floor(window.innerWidth * dpr));
   const h = Math.max(1, Math.floor(window.innerHeight * dpr));
   if (R.canvas.width !== w || R.canvas.height !== h) {
@@ -1715,7 +1715,7 @@ const AudioSys = {
   },
   land(strength) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
-    const s = clamp(strength, 0.2, 1.4);
+    const s = clamp(strength === undefined ? 1 : Number(strength) || 1, 0.2, 1.4);
     this.tone(120, t, 0.12, 0.10 * s, 'sine', { toFreq: 55, sweep: 0.1 });
     this.noiseBurst(t, 0.1, 0.05 * s, 'lowpass', 420, 0.5);
   },
@@ -3724,7 +3724,7 @@ function buildBridge(mainIsl, cryptIsl) {
     const zc = z0 + L * tc, yc = yAt(tc);
     const ang = Math.atan(dyAt(tc) / L);
     mb.push(m4mul(m4translate(0, yc, zc), m4rotX(-ang)));
-    mb.box(0, -0.2, 0, 4.5, 0.4, segL + 0.08, TILE.MARBLE, [0.93, 0.86, 0.72], { uvScale: 2.2, emit: 0.02, topCol: [0.96, 0.89, 0.74] });
+    mb.box(0, -0.2, 0, 4.5, 0.4, segL + 0.08, TILE.MARBLE, [0.96, 0.84, 0.64], { uvScale: 2.2, emit: 0.03, topCol: [1.0, 0.89, 0.68] });
     for (const sx of [-1.9, 1.9]) mb.box(sx, 0.01, 0, 0.36, 0.1, segL * 0.95, TILE.GOLD, [1.08, 0.9, 0.52], { emit: 0.38, uvScale: 1.4, shade: false });
     if (i % 2 === 0) mb.box(0, 0.006, 0, 0.55, 0.07, segL * 0.6, TILE.GOLD, [1.12, 0.93, 0.55], { emit: 0.6, uvScale: 1.0, shade: false });
     for (const sx of [-2.2, 2.2]) mb.box(sx, -0.02, 0, 0.22, 0.42, segL + 0.05, TILE.STONE, [0.96, 0.9, 0.8], { uvScale: 1.8 });
@@ -3897,6 +3897,7 @@ function buildWorld() {
   const mainPond = buildMainPond(MB, mainIsl, rngF);
 
   // main nature
+  addKeepOut(mainIsl, 0, 27.4, 2.6);
   const rngM = makeRng(1011);
   {
     const t1 = [-4, -23]; addTree(MB, t1[0], mainIsl.topFn(t1[0], t1[1]), t1[1], rngM, 'oak', { scale: 1.65, leafCol: [0.86, 1.08, 0.74] }); addKeepOut(mainIsl, t1[0], t1[1], 3.2);
@@ -4061,7 +4062,7 @@ function buildWorld() {
   World.info = {
     mainIsl, towerIsl, templeIsl, caveIsl, cryptIsl,
     tower: towerInfo, temple: templeInfo, cave: caveInfo, crypt: cryptInfo, pond: mainPond,
-    spawn: { x: 3, y: mainIsl.topFn(3, 14), z: 14, yaw: -0.464 },
+    spawn: { x: 2.2, y: mainIsl.topFn(2.2, 15.2), z: 15.2, yaw: -0.47 },
     lights: { cave: caveInfo.light, temple: templeInfo.light, crypt: cryptInfo.light }
   };
   World.ambientEmitters = { smoke: World.smokeEmitters, flames: World.flames };
@@ -4342,22 +4343,23 @@ function buildButterfliesDynamic(mb, time) {
 function initSheep(mainIsl, templeIsl) {
   const rng = makeRng(7771);
   const spots = [];
-  // manual-ish good pasture spots on main island
-  const cand = [[8, -11], [12, 0], [-20, 4], [-3, 19], [24, -2], [-10, -20], [2, -8], [22, -22], [-23, 18]];
+  // pasture spots on the main island
+  const cand = [[12, 0], [-20, 4], [-3, 19], [24, -2], [-10, -20], [2, -8], [9, -15], [14, -5], [-11, 19], [26, 10], [13, 9], [-25, 15], [7, 19]];
   for (const c of cand) {
-    if (!keepOutFree(mainIsl, c[0], c[1], 1.4)) continue;
-    if (Math.hypot(c[0], c[1]) > mainIsl.r * 0.88) continue;
+    if (spots.length >= 6) break;
+    if (Math.hypot(c[0], c[1]) > mainIsl.r * 0.9) continue;
+    if (!keepOutFree(mainIsl, c[0], c[1], 0.8)) continue;
+    let close = false;
+    for (const s of spots) if (Math.hypot(s[1] - c[0], s[2] - c[1]) < 2.4) close = true;
+    if (close) continue;
     spots.push([mainIsl, c[0], c[1]]);
   }
-  spots.length = Math.min(spots.length, 6);
-  // a couple at temple meadow
-  const tCand = [[-55, -25], [-41, -27], [-54, -40]];
-  let tCount = 0;
-  for (const c of tCand) {
-    if (tCount >= 2) break;
-    if (!keepOutFree(templeIsl, c[0], c[1], 1.4)) continue;
-    if (Math.hypot(c[0] - templeIsl.x, c[1] - templeIsl.z) > templeIsl.r * 0.88) continue;
-    spots.push([templeIsl, c[0], c[1]]); tCount++;
+  // a couple at the temple meadow edge
+  for (const c of [[-62.0, -32.5], [-34.2, -36.2], [-58.5, -22.0]]) {
+    if (spots.length >= 8) break;
+    if (Math.hypot(c[0] - templeIsl.x, c[1] - templeIsl.z) > templeIsl.r * 0.93) continue;
+    if (!keepOutFree(templeIsl, c[0], c[1], 0.1)) continue;
+    spots.push([templeIsl, c[0], c[1]]);
   }
   for (const s of spots) {
     const isl = s[0], x = s[1], z = s[2];
@@ -4367,7 +4369,6 @@ function initSheep(mainIsl, templeIsl) {
       phase: rng() * TAU, bleatT: 5 + rng() * 10, graze: 0, yoff: 0, roam: 3.2 + rng() * 1.8
     });
   }
-  addKeepOut(mainIsl, 0, 0, 0);
 }
 
 function buildSheepMesh() {

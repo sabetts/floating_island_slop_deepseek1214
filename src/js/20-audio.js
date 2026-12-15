@@ -173,7 +173,7 @@ const AudioSys = {
   },
   land(strength) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
-    const s = clamp(strength, 0.2, 1.4);
+    const s = clamp(strength === undefined ? 1 : Number(strength) || 1, 0.2, 1.4);
     this.tone(120, t, 0.12, 0.10 * s, 'sine', { toFreq: 55, sweep: 0.1 });
     this.noiseBurst(t, 0.1, 0.05 * s, 'lowpass', 420, 0.5);
   },

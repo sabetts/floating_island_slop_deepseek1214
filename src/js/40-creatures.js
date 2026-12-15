@@ -118,22 +118,23 @@ function buildButterfliesDynamic(mb, time) {
 function initSheep(mainIsl, templeIsl) {
   const rng = makeRng(7771);
   const spots = [];
-  // manual-ish good pasture spots on main island
-  const cand = [[8, -11], [12, 0], [-20, 4], [-3, 19], [24, -2], [-10, -20], [2, -8], [22, -22], [-23, 18]];
+  // pasture spots on the main island
+  const cand = [[12, 0], [-20, 4], [-3, 19], [24, -2], [-10, -20], [2, -8], [9, -15], [14, -5], [-11, 19], [26, 10], [13, 9], [-25, 15], [7, 19]];
   for (const c of cand) {
-    if (!keepOutFree(mainIsl, c[0], c[1], 1.4)) continue;
-    if (Math.hypot(c[0], c[1]) > mainIsl.r * 0.88) continue;
+    if (spots.length >= 6) break;
+    if (Math.hypot(c[0], c[1]) > mainIsl.r * 0.9) continue;
+    if (!keepOutFree(mainIsl, c[0], c[1], 0.8)) continue;
+    let close = false;
+    for (const s of spots) if (Math.hypot(s[1] - c[0], s[2] - c[1]) < 2.4) close = true;
+    if (close) continue;
     spots.push([mainIsl, c[0], c[1]]);
   }
-  spots.length = Math.min(spots.length, 6);
-  // a couple at temple meadow
-  const tCand = [[-55, -25], [-41, -27], [-54, -40]];
-  let tCount = 0;
-  for (const c of tCand) {
-    if (tCount >= 2) break;
-    if (!keepOutFree(templeIsl, c[0], c[1], 1.4)) continue;
-    if (Math.hypot(c[0] - templeIsl.x, c[1] - templeIsl.z) > templeIsl.r * 0.88) continue;
-    spots.push([templeIsl, c[0], c[1]]); tCount++;
+  // a couple at the temple meadow edge
+  for (const c of [[-62.0, -32.5], [-34.2, -36.2], [-58.5, -22.0]]) {
+    if (spots.length >= 8) break;
+    if (Math.hypot(c[0] - templeIsl.x, c[1] - templeIsl.z) > templeIsl.r * 0.93) continue;
+    if (!keepOutFree(templeIsl, c[0], c[1], 0.1)) continue;
+    spots.push([templeIsl, c[0], c[1]]);
   }
   for (const s of spots) {
     const isl = s[0], x = s[1], z = s[2];
@@ -143,7 +144,6 @@ function initSheep(mainIsl, templeIsl) {
       phase: rng() * TAU, bleatT: 5 + rng() * 10, graze: 0, yoff: 0, roam: 3.2 + rng() * 1.8
     });
   }
-  addKeepOut(mainIsl, 0, 0, 0);
 }
 
 function buildSheepMesh() {
