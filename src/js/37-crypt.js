@@ -262,6 +262,11 @@ function buildBridge(mainIsl, cryptIsl) {
     if (i % 2 === 0) mb.box(0, 0.006, 0, 0.55, 0.07, segL * 0.6, TILE.GOLD, [1.12, 0.93, 0.55], { emit: 0.6, uvScale: 1.0, shade: false });
     for (const sx of [-2.2, 2.2]) mb.box(sx, -0.02, 0, 0.22, 0.42, segL + 0.05, TILE.STONE, [0.96, 0.9, 0.8], { uvScale: 1.8 });
     mb.pop();
+    const railY0 = Math.min(yAt(t0), yAt(t1)) - 0.25, railY1 = Math.max(yAt(t0), yAt(t1)) + 1.25;
+    for (const sx of [-2.2, 2.2]) {
+      const solid = addSolidBox(sx, zc, 0.07, segL * 0.58, 0, railY0, railY1, 'rail');
+      solid.enabled = () => Game.bridgeReady;
+    }
   }
   // railing posts + rails following curve
   for (let i = 0; i <= N; i += 2) {

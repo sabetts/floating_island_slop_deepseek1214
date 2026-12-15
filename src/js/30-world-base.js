@@ -136,6 +136,7 @@ function resolveSolids(pos, radius) {
   const py = pos.y;
   for (let i = 0; i < World.solids.length; i++) {
     const s = World.solids[i];
+    if (s.enabled && !s.enabled()) continue;
     if (py + 1.75 <= s.y0 || py + 0.28 >= s.y1) continue;
     if (s.type === 'circle') {
       const dx = pos.x - s.x, dz = pos.z - s.z;

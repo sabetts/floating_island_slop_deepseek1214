@@ -2024,6 +2024,7 @@ function resolveSolids(pos, radius) {
   const py = pos.y;
   for (let i = 0; i < World.solids.length; i++) {
     const s = World.solids[i];
+    if (s.enabled && !s.enabled()) continue;
     if (py + 1.75 <= s.y0 || py + 0.28 >= s.y1) continue;
     if (s.type === 'circle') {
       const dx = pos.x - s.x, dz = pos.z - s.z;
@@ -3081,6 +3082,7 @@ function buildTower(mb, isl, mainIsl) {
     mb.quad([out0[0], y0 - 0.22, out0[2]], [out1[0], y1 - 0.22, out1[2]], out1, out0, tint(rampCol, 0.66), TILE.STONE, { uvScale: s, doubleSided: true });
     // collider
     addPlatformBox(cx + Math.cos(am) * rm, cz + Math.sin(am) * rm, (rOut - rIn) / 2 + 0.06, segLen * 0.58, -am, (y0 + y1) / 2, 'stone');
+    addSolidBox(cx + Math.cos(am) * (rOut - 0.04), cz + Math.sin(am) * (rOut - 0.04), 0.07, segLen * 0.58, -am, Math.min(y0, y1) - 0.3, Math.max(y0, y1) + 1.3, 'rail');
     // supports
     if (i % 4 === 0) {
       const ym = (y0 + y1) / 2;
@@ -3117,6 +3119,7 @@ function buildTower(mb, isl, mainIsl) {
     const px = cx + Math.cos(a) * 4.72, pz = cz + Math.sin(a) * 4.72;
     mb.box(px, yT + 0.2, pz, 1.75, 0.4, 0.42, TILE.STONE, [0.84, 0.81, 0.76], { rotY: r, uvScale: 1.8 });
     if (i % 2 === 0) mb.box(px, yT + 0.65, pz, 1.1, 0.62, 0.46, TILE.STONE, [0.88, 0.85, 0.79], { rotY: r, uvScale: 1.8 });
+    addSolidBox(px, pz, 0.12, 0.88, -a, yT - 0.1, yT + 1.1, 'parapet');
   }
   // pavilion pillars + pyramid roof
   for (let i = 0; i < 4; i++) {
@@ -3773,6 +3776,11 @@ function buildBridge(mainIsl, cryptIsl) {
     if (i % 2 === 0) mb.box(0, 0.006, 0, 0.55, 0.07, segL * 0.6, TILE.GOLD, [1.12, 0.93, 0.55], { emit: 0.6, uvScale: 1.0, shade: false });
     for (const sx of [-2.2, 2.2]) mb.box(sx, -0.02, 0, 0.22, 0.42, segL + 0.05, TILE.STONE, [0.96, 0.9, 0.8], { uvScale: 1.8 });
     mb.pop();
+    const railY0 = Math.min(yAt(t0), yAt(t1)) - 0.25, railY1 = Math.max(yAt(t0), yAt(t1)) + 1.25;
+    for (const sx of [-2.2, 2.2]) {
+      const solid = addSolidBox(sx, zc, 0.07, segL * 0.58, 0, railY0, railY1, 'rail');
+      solid.enabled = () => Game.bridgeReady;
+    }
   }
   // railing posts + rails following curve
   for (let i = 0; i <= N; i += 2) {
@@ -4551,6 +4559,7 @@ function respawnPlayer() {
 function pointInSolidAt(x, y, z, pad) {
   for (let i = 0; i < World.solids.length; i++) {
     const s = World.solids[i];
+    if (s.enabled && !s.enabled()) continue;
     if (y < s.y0 - pad || y > s.y1 + pad) continue;
     if (s.type === 'circle') {
       const dx = x - s.x, dz = z - s.z, rr = s.r + pad;

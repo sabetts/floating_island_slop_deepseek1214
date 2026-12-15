@@ -98,6 +98,7 @@ function buildTower(mb, isl, mainIsl) {
     mb.quad([out0[0], y0 - 0.22, out0[2]], [out1[0], y1 - 0.22, out1[2]], out1, out0, tint(rampCol, 0.66), TILE.STONE, { uvScale: s, doubleSided: true });
     // collider
     addPlatformBox(cx + Math.cos(am) * rm, cz + Math.sin(am) * rm, (rOut - rIn) / 2 + 0.06, segLen * 0.58, -am, (y0 + y1) / 2, 'stone');
+    addSolidBox(cx + Math.cos(am) * (rOut - 0.04), cz + Math.sin(am) * (rOut - 0.04), 0.07, segLen * 0.58, -am, Math.min(y0, y1) - 0.3, Math.max(y0, y1) + 1.3, 'rail');
     // supports
     if (i % 4 === 0) {
       const ym = (y0 + y1) / 2;
@@ -134,6 +135,7 @@ function buildTower(mb, isl, mainIsl) {
     const px = cx + Math.cos(a) * 4.72, pz = cz + Math.sin(a) * 4.72;
     mb.box(px, yT + 0.2, pz, 1.75, 0.4, 0.42, TILE.STONE, [0.84, 0.81, 0.76], { rotY: r, uvScale: 1.8 });
     if (i % 2 === 0) mb.box(px, yT + 0.65, pz, 1.1, 0.62, 0.46, TILE.STONE, [0.88, 0.85, 0.79], { rotY: r, uvScale: 1.8 });
+    addSolidBox(px, pz, 0.12, 0.88, -a, yT - 0.1, yT + 1.1, 'parapet');
   }
   // pavilion pillars + pyramid roof
   for (let i = 0; i < 4; i++) {

@@ -48,6 +48,7 @@ function respawnPlayer() {
 function pointInSolidAt(x, y, z, pad) {
   for (let i = 0; i < World.solids.length; i++) {
     const s = World.solids[i];
+    if (s.enabled && !s.enabled()) continue;
     if (y < s.y0 - pad || y > s.y1 + pad) continue;
     if (s.type === 'circle') {
       const dx = x - s.x, dz = z - s.z, rr = s.r + pad;
