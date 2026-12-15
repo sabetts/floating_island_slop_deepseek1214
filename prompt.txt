@@ -1,0 +1,11 @@
+please build a rich, beautiful 3D experience with fantasy floating islands in the sky in a single html file with no dependencies. there should be multiple islands populated with medieval fantasy architecture for the user to explore. there should be a tower, a windmill, agricultural dwellings, a temple, birds and other critters, fog and clouds, waterfalls, rocks, moss, vines, trees. and there should be a cave with a magical pool of water in it.
+
+player should be able to control movement and perform a jump and double-jump, and then hold down jump button to activate glider. all areas must be accessible with these controls. let's have follow and first person perspectives. if play falls off they respawn at their most recent solid position.
+
+if player finds the 3 golden treasures hidden around the world a bridge forms connecting them to the final section: the haunted crypt.
+
+UI should be minimal and experience should be unscaffolded. let the player discover without handholding.
+
+use a subagent to critically evaluate the experience and keep going until it flags only minor issues.
+
+you can use node if you need it. you own this project so commit at appropriate points.
