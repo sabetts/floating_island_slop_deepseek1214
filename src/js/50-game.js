@@ -15,7 +15,7 @@ const Game = {
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false
+  pointerLocked: false, sprint: false, lastForwardTap: -1
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -128,6 +128,11 @@ function setupInput(canvas) {
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     Input.keys[e.code] = true;
+    if ((e.code === 'KeyW' || e.code === 'ArrowUp') && Game.started && !Game.endingOverlay) {
+      const now = performance.now() * 0.001;
+      if (now - Input.lastForwardTap <= 0.3) Input.sprint = true;
+      Input.lastForwardTap = now;
+    }
     if (e.code === 'Space') Input.jumpPressed = true;
     if (e.code === 'KeyC' || e.code === 'KeyV') {
       if (Game.started && !Game.endingOverlay) {
@@ -143,8 +148,11 @@ function setupInput(canvas) {
       Game.endingOverlay = false; updateResumeHint();
     }
   });
-  window.addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
-  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; });
+  window.addEventListener('keyup', (e) => {
+    Input.keys[e.code] = false;
+    if (!Input.keys['KeyW'] && !Input.keys['ArrowUp']) Input.sprint = false;
+  });
+  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; });
 }
 
 function gatherInput() {
@@ -154,12 +162,14 @@ function gatherInput() {
   const moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
   const inp = {
     moveX, moveZ,
+    sprint: frozen ? false : (Input.sprint && moveZ > 0),
     jumpPressed: frozen ? false : Input.jumpPressed,
     jumpHeld: frozen ? false : !!k['Space'],
     mouseDX: frozen ? 0 : Input.mouseDX,
     mouseDY: frozen ? 0 : Input.mouseDY,
     wheel: frozen ? 0 : Input.wheel
   };
+  if (frozen) Input.sprint = false;
   Input.jumpPressed = false; Input.mouseDX = 0; Input.mouseDY = 0; Input.wheel = 0;
   return inp;
 }

@@ -15,6 +15,7 @@ Or open `index.html` directly in a modern desktop browser. No build step or serv
 | Input | Action |
 | --- | --- |
 | `W` `A` `S` `D` | Move |
+| Double-tap `W` / `↑` | Run while forward is held |
 | Mouse | Look around |
 | `Space` | Jump; press again to double-jump; hold while airborne to glide |
 | `C` / `V` | Toggle third-person / first-person view |

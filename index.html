@@ -139,7 +139,7 @@ body.muted #mute { display: block; }
 <div id="hud" aria-hidden="true">
   <span class="relic" id="r0"></span><span class="relic" id="r1"></span><span class="relic" id="r2"></span>
 </div>
-<div id="hint">W A S D &nbsp;move&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom</div>
+<div id="hint">W A S D &nbsp;move, double-tap W to run&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom</div>
 <div id="resume">click to look around</div>
 <div id="mute">sound off</div>
 <div id="flash"></div>
@@ -4520,7 +4520,7 @@ const Player = {
   facing: 0, camYaw: 0, camPitch: -0.2, camDist: 7.4, firstPerson: false,
   camPos: { x: 0, y: 0, z: 0 }, camLook: { x: 0, y: 0, z: 0 }, camFov: 60,
   walkPhase: 0, speed: 0, lastSolid: { x: 0, y: 0, z: 0 }, respawnFlash: 0, stepDist: 0,
-  landing: 0, bank: 0, initialized: false, glideTime: 0, jumpPressT: 0,
+  landing: 0, bank: 0, initialized: false, glideTime: 0, jumpPressT: 0, sprinting: false,
   view: null, proj: null, vp: null, invVP: null
 };
 
@@ -4623,8 +4623,10 @@ function updatePlayer(dt, inp) {
   }
 
   // ---------------- horizontal velocity ----------------
-  const maxSpd = P.grounded ? 7.6 : (P.gliding ? 10.4 : 7.3);
-  const accel = P.grounded ? 58 : (P.gliding ? 15 : 22);
+  const sprinting = !!inp.sprint;
+  const maxSpd = P.grounded ? (sprinting ? 11.0 : 7.6) : (P.gliding ? 10.4 : (sprinting ? 9.2 : 7.3));
+  const accel = P.grounded ? (sprinting ? 76 : 58) : (P.gliding ? 15 : 22);
+  P.sprinting = sprinting;
   if (hasInput) {
     vel.x = approach(vel.x, wishX * maxSpd, accel * dt);
     vel.z = approach(vel.z, wishZ * maxSpd, accel * dt);
@@ -4708,7 +4710,7 @@ function updatePlayer(dt, inp) {
 
   // ---------------- camera ----------------
   const f = cameraForward(P.camYaw, P.camPitch);
-  P.camFov = damp(P.camFov, 61 + (P.gliding ? 9 : 0) + (P.grounded ? 0 : 1.5), 5, dt);
+  P.camFov = damp(P.camFov, 61 + (P.gliding ? 9 : 0) + (P.grounded ? 0 : 1.5) + (P.sprinting && P.grounded ? 2.5 : 0), 5, dt);
   if (P.firstPerson) {
     P.camPos.x = pos.x; P.camPos.y = pos.y + 1.62; P.camPos.z = pos.z;
     P.camLook.x = pos.x + f.x * 10; P.camLook.y = pos.y + 1.62 + f.y * 10; P.camLook.z = pos.z + f.z * 10;
@@ -4878,7 +4880,7 @@ function getPlayerModelTransforms() {
   if (!Player.parts) return [];
   const P = Player, pos = P.pos;
   const out = [];
-  const amp = P.grounded ? clamp(P.speed / 7.6, 0, 1) : 0;
+  const amp = P.grounded ? clamp(P.speed / 7.6, 0, 1.15) : 0;
   const sw = Math.sin(P.walkPhase) * 0.72 * amp;
   const sw2 = Math.sin(P.walkPhase + PI) * 0.72 * amp;
   const bob = P.grounded ? Math.abs(Math.sin(P.walkPhase)) * 0.055 * amp : 0;
@@ -4886,7 +4888,7 @@ function getPlayerModelTransforms() {
   const gl = P.gliderT;
   const base = m4mul(m4mul(m4translate(pos.x, pos.y + bob - crouch + gl * 0.32, pos.z), m4rotY(P.facing)), m4id());
   // torso lean
-  let torsoRX = 0.05 * amp + (P.grounded ? 0 : (P.gliding ? 0.62 : 0.14)) + P.landing * 0.25;
+  let torsoRX = 0.05 * amp + (P.sprinting && P.grounded ? 0.1 : 0) + (P.grounded ? 0 : (P.gliding ? 0.62 : 0.14)) + P.landing * 0.25;
   let torsoRZ = gl * P.bank;
   const torsoM = m4mul(base, m4mul(m4translate(0, 0.92, 0), m4mul(m4rotX(torsoRX), m4rotZ(torsoRZ))));
   out.push({ mesh: P.parts.torso, matrix: torsoM, cast: true });
@@ -4946,7 +4948,7 @@ const Game = {
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false
+  pointerLocked: false, sprint: false, lastForwardTap: -1
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -5059,6 +5061,11 @@ function setupInput(canvas) {
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     Input.keys[e.code] = true;
+    if ((e.code === 'KeyW' || e.code === 'ArrowUp') && Game.started && !Game.endingOverlay) {
+      const now = performance.now() * 0.001;
+      if (now - Input.lastForwardTap <= 0.3) Input.sprint = true;
+      Input.lastForwardTap = now;
+    }
     if (e.code === 'Space') Input.jumpPressed = true;
     if (e.code === 'KeyC' || e.code === 'KeyV') {
       if (Game.started && !Game.endingOverlay) {
@@ -5074,8 +5081,11 @@ function setupInput(canvas) {
       Game.endingOverlay = false; updateResumeHint();
     }
   });
-  window.addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
-  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; });
+  window.addEventListener('keyup', (e) => {
+    Input.keys[e.code] = false;
+    if (!Input.keys['KeyW'] && !Input.keys['ArrowUp']) Input.sprint = false;
+  });
+  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; });
 }
 
 function gatherInput() {
@@ -5085,12 +5095,14 @@ function gatherInput() {
   const moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
   const inp = {
     moveX, moveZ,
+    sprint: frozen ? false : (Input.sprint && moveZ > 0),
     jumpPressed: frozen ? false : Input.jumpPressed,
     jumpHeld: frozen ? false : !!k['Space'],
     mouseDX: frozen ? 0 : Input.mouseDX,
     mouseDY: frozen ? 0 : Input.mouseDY,
     wheel: frozen ? 0 : Input.wheel
   };
+  if (frozen) Input.sprint = false;
   Input.jumpPressed = false; Input.mouseDX = 0; Input.mouseDY = 0; Input.wheel = 0;
   return inp;
 }
