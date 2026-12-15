@@ -75,7 +75,9 @@ function buildHouse(mb, isl, cx, cz, w, d, rot, o) {
   const winAt = (lx, ly, lz, ry) => {
     mb.push(m4mul(m4translate(lx, ly, lz), m4rotY(ry || 0)));
     mb.box(0, 0, 0, 0.9, 0.9, 0.12, TILE.WOOD, trim, { uvScale: 1.1 });
-    mb.box(0, 0, 0.05, 0.68, 0.68, 0.1, TILE.GOLD, o.winCol || [1.08, 0.88, 0.5], { emit: o.winEmit === undefined ? 0.75 : o.winEmit, uvScale: 1.0 });
+    mb.box(0, 0, 0.05, 0.68, 0.68, 0.1, TILE.GOLD, o.winCol || [1.04, 0.8, 0.44], { emit: o.winEmit === undefined ? 0.55 : o.winEmit, uvScale: 1.0 });
+    mb.box(0, -0.5, 0.09, 1.08, 0.1, 0.24, TILE.WOOD, trim, { uvScale: 1.1 });
+    mb.box(0, 0.52, 0.07, 1.06, 0.12, 0.2, TILE.WOOD, trim, { uvScale: 1.1 });
     mb.box(0, 0, 0.11, 0.07, 0.7, 0.05, TILE.WOOD, trim, { shade: false, uvScale: 1 });
     mb.box(0, 0, 0.11, 0.7, 0.07, 0.05, TILE.WOOD, trim, { shade: false, uvScale: 1 });
     mb.box(0.5, 0, 0.09, 0.22, 0.86, 0.08, TILE.WOOD, tint(trim, 0.8), { uvScale: 1.2 });
@@ -92,7 +94,7 @@ function buildHouse(mb, isl, cx, cz, w, d, rot, o) {
   // roof
   mb.gable(0, wy1, 0, w, d, rise, 0.42, roofTile, roofCol, { thick: 0.24, gableCol: wallCol, gableTile: TILE.PLASTER, uvScale: 2.3 });
   // gable window
-  mb.box(0, wy1 + rise * 0.38, d / 2 + 0.06, 0.5, 0.5, 0.1, TILE.GOLD, o.winCol || [1.05, 0.85, 0.5], { emit: 0.6, uvScale: 0.9 });
+  mb.box(0, wy1 + rise * 0.38, d / 2 + 0.06, 0.5, 0.5, 0.1, TILE.GOLD, o.winCol || [1.02, 0.78, 0.42], { emit: 0.48, uvScale: 0.9 });
   mb.box(0, wy1 + rise * 0.38, d / 2 + 0.1, 0.62, 0.1, 0.08, TILE.WOOD, trim, { shade: false });
   // chimney
   const chX = w * 0.26, chZ = -d * 0.16;
@@ -130,7 +132,7 @@ function buildWindmill(mb, isl, cx, cz, faceRot) {
   const winAt = (ang, y, r) => {
     mb.push(m4mul(m4translate(Math.sin(ang) * r, y, Math.cos(ang) * r), m4rotY(ang)));
     mb.box(0, 0, 0, 0.62, 0.9, 0.12, TILE.WOOD, W, { uvScale: 1 });
-    mb.box(0, 0, 0.05, 0.42, 0.68, 0.1, TILE.GOLD, [1.05, 0.85, 0.48], { emit: 0.75, uvScale: 0.9 });
+    mb.box(0, 0, 0.05, 0.42, 0.68, 0.1, TILE.GOLD, [1.02, 0.8, 0.44], { emit: 0.55, uvScale: 0.9 });
     mb.box(0, 0, 0.11, 0.06, 0.7, 0.05, TILE.WOOD, W, { shade: false });
     mb.pop();
   };
@@ -214,6 +216,7 @@ function buildFenceLine(mb, isl, x0, z0, x1, z1, yOff, opts) {
     }
     prev = [x, y, z];
   }
+  addFenceSolidLine(isl, x0, z0, x1, z1, 1.15);
 }
 function buildFenceRect(mb, isl, cx, cz, hx, hz, rot, gateSide) {
   const pts = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
@@ -348,7 +351,7 @@ function buildMainPond(mb, isl, rng) {
   // waterfall at the true visual rim
   const fx = FX0 + dirX * 12.15, fz = FZ0 + dirZ * 12.15;
   const topY = isl.y - 0.2, drop = 33;
-  addWaterfall(fx, topY, fz, dirX, dirZ, 2.7, drop, { tint: [0.62, 0.84, 0.96], bulge: 2.6, rows: 24 });
+  addWaterfall(fx, topY, fz, dirX, dirZ, 2.7, drop, { tint: [0.5, 0.74, 0.9], bulge: 2.6, rows: 24 });
   World.waterfalls = World.waterfalls || [];
   World.waterfalls.push({ topX: fx, topY, topZ: fz, landX: fx + dirX * 3.0, landY: topY - drop, landZ: fz + dirZ * 3.0, dirX, dirZ, r: 26,
     x: fx + dirX * 3.0, y: topY - 5, z: fz + dirZ * 3.0 });

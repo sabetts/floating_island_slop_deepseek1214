@@ -229,8 +229,10 @@ function buildTemple(mb, isl, mainIsl) {
     mb.box(sx * 3.14, floorL + wallH - 0.35, -2.0, 0.08, 0.18, 5.6, TILE.GOLD, [1.0, 0.86, 0.5], { emit: 0.25, uvScale: 1.2 });
     // hanging wreath/vine garland on side walls
     mb.push(m4mul(m4translate(sx * 3.14, floorL + 3.4, -1.4), m4rotY(-sx * PI / 2)));
-    mb.box(0, 0, 0, 0.9, 2.2, 0.07, TILE.THATCH, [0.88, 0.8, 0.68], { uvScale: 1.2 });
-    mb.box(0, 1.1, 0.04, 1.05, 0.12, 0.1, TILE.WOOD, [0.7, 0.58, 0.48], { uvScale: 1.0 });
+    mb.box(0, 0, 0, 0.95, 2.25, 0.06, TILE.PLASTER, [0.95, 0.9, 0.8], { uvScale: 1.3 });
+    mb.box(0, 0.1, 0.045, 0.55, 1.2, 0.04, TILE.PLASTER, [0.85, 0.3, 0.26], { uvScale: 1.0 });
+    mb.box(0, 1.16, 0.04, 1.12, 0.12, 0.12, TILE.GOLD, [1.02, 0.86, 0.5], { emit: 0.25, uvScale: 1.0 });
+    mb.box(0, -1.14, 0.04, 1.02, 0.1, 0.12, TILE.GOLD, [1.02, 0.86, 0.5], { emit: 0.25, uvScale: 1.0 });
     mb.pop();
   }
   // solid colliders for cella walls + altar (world space)

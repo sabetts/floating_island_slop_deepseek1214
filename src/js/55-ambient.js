@@ -7,12 +7,12 @@ function initAmbientState() {
   Emit.acc = {};
   for (const t of World.treasures) {
     FX.spawn({
-      x: t.pos[0], y: t.pos[1], z: t.pos[2], persistent: true, custom: true, add: true, sprite: 0, size: 1.9, r: 1.0, g: 0.8, b: 0.38, a: 0.28,
+      x: t.pos[0], y: t.pos[1], z: t.pos[2], persistent: true, custom: true, add: true, sprite: 0, size: 1.45, r: 1.0, g: 0.8, b: 0.38, a: 0.2,
       updateFn: (p, dt, time) => {
         if (t.collected) { p.dead = true; return; }
         p.x = t.pos[0]; p.y = t.pos[1] + Math.sin(time * 1.6 + t.phase) * 0.15; p.z = t.pos[2];
         const pul = 0.5 + 0.5 * Math.sin(time * 2.3 + t.phase);
-        p.size = 1.7 + pul * 0.55; p.a = 0.2 + pul * 0.12;
+        p.size = 1.35 + pul * 0.4; p.a = 0.16 + pul * 0.08;
       }
     });
   }
@@ -86,6 +86,13 @@ function updateAmbient(dt, time) {
         vx: wf.dirX * 0.3 + (Math.random() - 0.5) * 0.5, vy: 0.25 + Math.random() * 0.65, vz: wf.dirZ * 0.3 + (Math.random() - 0.5) * 0.5,
         life: 2.4 + Math.random() * 2.4, size: 1.1 + Math.random() * 1.6, grow: 1.8,
         r: 0.88, g: 0.94, b: 1.0, a: 0.22, sprite: 1, add: false, drag: 0.25, fadePow: 1.1
+      });
+    }
+    if (Math.random() < dt * 9) {
+      FX.spawn({
+        x: wf.topX + wf.dirX * 0.4 + (Math.random() - 0.5) * 2.2, y: wf.topY + 0.12, z: wf.topZ + wf.dirZ * 0.4 + (Math.random() - 0.5) * 1.4,
+        vx: wf.dirX * 0.9, vy: -0.6 - Math.random() * 0.9, vz: wf.dirZ * 0.9,
+        life: 0.7 + Math.random() * 0.6, size: 0.5 + Math.random() * 0.4, grow: 1.3, r: 0.88, g: 0.95, b: 1.0, a: 0.3, sprite: 0, add: true, drag: 0.6, fadePow: 1.2
       });
     }
     if (Math.random() < dt * 26) {
@@ -217,11 +224,11 @@ function updateAmbient(dt, time) {
         life: 4 + Math.random() * 3, size: 0.09 + Math.random() * 0.08, r: 1.05, g: 0.98, b: 0.78, a: 0.65, sprite: 0, add: true, drag: 0.1, fadeIn: 0.8, fadePow: 1.0
       });
     }
-    if (Math.random() < dt * 1.4) {
-      const a = Math.random() * TAU, r = 4 + Math.random() * 10;
+    if (Math.random() < dt * 0.75) {
+      const a = Math.random() * TAU, r = 6 + Math.random() * 11;
       FX.spawn({
-        x: pl.x + Math.cos(a) * r, y: pl.y + 0.5 + Math.random() * 2.6, z: pl.z + Math.sin(a) * r,
-        vx: 0.12, vy: 0.1, vz: 0.04, life: 4.5 + Math.random() * 2.5, size: 0.4 + Math.random() * 0.3, r: 1.0, g: 0.96, b: 0.82, a: 0.16, sprite: 0, add: true, drag: 0.1, fadeIn: 1.0, fadePow: 1.0
+        x: pl.x + Math.cos(a) * r, y: pl.y + 0.6 + Math.random() * 2.6, z: pl.z + Math.sin(a) * r,
+        vx: 0.12, vy: 0.1, vz: 0.04, life: 4.5 + Math.random() * 2.5, size: 0.28 + Math.random() * 0.22, r: 1.0, g: 0.96, b: 0.82, a: 0.1, sprite: 0, add: true, drag: 0.1, fadeIn: 1.0, fadePow: 1.0
       });
     }
   }

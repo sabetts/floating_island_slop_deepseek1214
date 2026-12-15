@@ -158,4 +158,24 @@ function resolveSolids(pos, radius) {
       }
     }
   }
+  // island cliff / underside hull: keep the player outside the rock body once below the rim
+  for (let i = 0; i < World.islands.length; i++) {
+    const isl = World.islands[i];
+    const dx = pos.x - isl.x, dz = pos.z - isl.z;
+    const d = Math.hypot(dx, dz);
+    const lim = isl.walkR + radius + 0.14;
+    if (d < lim && pos.y < isl.topFn(pos.x, pos.z) - 0.65) {
+      if (d < 1e-4) { pos.x += lim; }
+      else { const k = (lim - d) / d; pos.x += dx * k; pos.z += dz * k; }
+    }
+  }
+}
+
+function addFenceSolidLine(isl, x0, z0, x1, z1, extraH) {
+  const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+  if (len < 0.3) return;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  const y0 = Math.min(isl.topFn(x0, z0), isl.topFn(x1, z1)) - 0.5;
+  const y1 = Math.max(isl.topFn(x0, z0), isl.topFn(x1, z1)) + (extraH || 1.15);
+  addSolidBox(mx, mz, 0.09, len / 2, Math.atan2(dx, dz), y0, y1, 'fence');
 }

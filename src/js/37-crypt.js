@@ -35,6 +35,7 @@ function addIronFence(mb, isl, x0, z0, x1, z1) {
     }
     prev = [x, y, z];
   }
+  addFenceSolidLine(isl, x0, z0, x1, z1, 1.6);
 }
 
 function addCandle(mb, x, y, z, h, col) {
@@ -54,8 +55,8 @@ function buildCrypt(mb, isl) {
   // foundation / floor
   mb.box(0, 0.1, 0, 10.8, 1.6, 12.8, TILE.CRYPT, [0.86, 0.85, 0.95], { uvScale: 2.4, topCol: [0.78, 0.78, 0.9] });
   // steps (front +z)
-  mb.box(0, 0.1, 6.9, 5.2, 1.4, 1.0, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.06) });
-  mb.box(0, 0.42, 6.66, 4.4, 1.0, 0.52, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.1) });
+  mb.box(0, 0.3 - 0.68, 6.92, 5.2, 1.36, 1.06, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.06) });
+  mb.box(0, 0.6 - 0.45, 6.66, 4.4, 0.9, 0.56, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.1) });
   addPlatformBox(cx, cz, 5.42, 6.42, rot, floorY, 'stone');
   {
     const w1 = lx2(0, 6.9); addPlatformBox(w1[0], w1[1], 2.6, 0.5, rot, baseY + 0.3, 'stone');
@@ -200,7 +201,7 @@ function buildCrypt(mb, isl) {
       const gx = sx * 2.9, gy = isl.topFn(gx, gz);
       mb.box(gx, gy + 1.05, gz, 0.45, 2.1, 0.45, TILE.CRYPT, [0.74, 0.72, 0.9], { uvScale: 1.4 });
       mb.box(gx, gy + 2.2, gz, 0.62, 0.25, 0.62, TILE.CRYPT, [0.8, 0.78, 0.96], { uvScale: 1.4 });
-      mb.sphere(gx, gy + 2.5, gz, 0.2, 0.24, 0.2, 8, 5, TILE.PLASTER, [0.5, 1.12, 0.68], { emit: 1.3, uvScale: 0.8 });
+      mb.sphere(gx, gy + 2.5, gz, 0.2, 0.24, 0.2, 8, 5, TILE.PLASTER, [0.32, 1.0, 0.52], { emit: 0.8, uvScale: 0.8 });
       World.flames.push({ x: gx, y: gy + 2.62, z: gz, s: 0.55, col: [0.38, 1.0, 0.55] });
       addSolidCircle(gx, gz, 0.42, gy - 0.2, gy + 2.4, 'gatepost');
     }

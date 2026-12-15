@@ -30,6 +30,7 @@ flat in float vTile;
 in vec3 vPos; in vec3 vNor; in vec2 vUV; in vec3 vCol; in float vEmit;
 uniform sampler2D uAtlas;
 uniform sampler2DShadow uShadow;
+uniform sampler2DShadow uShadowDyn;
 uniform mat4 uShadowMat;
 uniform vec3 uCamPos, uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
 uniform float uFogDens, uTime, uEmissiveBoost, uClipZ, uBandZ, uShadowOn;
@@ -43,13 +44,15 @@ float shadowFactor(vec3 p, vec3 n, float ndl){
   if(proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
   float bias = 0.0011 + 0.0058 * (1.0 - ndl);
   float texel = 1.0 / 2048.0;
-  float s = 0.0;
+  float s1 = 0.0, s2 = 0.0;
   for(int x=-1;x<=1;x++){
     for(int y=-1;y<=1;y++){
-      s += texture(uShadow, vec3(proj.xy + vec2(float(x), float(y)) * texel * 1.4, proj.z - bias));
+      vec2 off = vec2(float(x), float(y)) * texel * 1.4;
+      s1 += texture(uShadow, vec3(proj.xy + off, proj.z - bias));
+      s2 += texture(uShadowDyn, vec3(proj.xy + off, proj.z - bias));
     }
   }
-  return s / 9.0;
+  return min(s1, s2) / 9.0;
 }
 void main(){
   if(vPos.z > uClipZ) discard;
@@ -277,11 +280,11 @@ void main(){
   float s2 = fbm(vec2(p.x * 1.9 + 3.0, p.y * 2.0 - t * 2.4));
   float streak = clamp(s1 * 0.72 + s2 * 0.5, 0.0, 1.0);
   float a = smoothstep(0.28, 0.74, streak);
-  vec3 col = mix(uTint, vec3(1.0), a * 0.9);
-  col += vec3(0.18, 0.22, 0.26) * pow(streak, 3.0);
+  vec3 col = mix(uTint, vec3(0.96, 0.99, 1.0), a * 0.82);
+  col += vec3(0.14, 0.18, 0.22) * pow(streak, 3.0);
   float edge = smoothstep(0.0, 0.22, vUV.x) * smoothstep(1.0, 0.78, vUV.x);
-  float fadeBot = smoothstep(1.0, 0.70, vUV.y);
-  float fadeTop = smoothstep(0.0, 0.035, vUV.y);
+  float fadeBot = smoothstep(1.0, 0.74, vUV.y);
+  float fadeTop = smoothstep(0.0, 0.11, vUV.y);
   float alpha = (0.42 + 0.55 * a) * edge * mix(1.0, fadeBot, 0.92) * fadeTop;
   outColor = vec4(col, alpha);
 }`;

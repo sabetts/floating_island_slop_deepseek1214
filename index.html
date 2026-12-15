@@ -47,9 +47,15 @@ body.found #hud { opacity: 0.92; }
   font-size: 12px; letter-spacing: 0.07em; line-height: 1.6;
   color: rgba(255,248,234,0.86); text-shadow: 0 1px 5px rgba(0,0,0,0.75);
   opacity: 0; transition: opacity 1.6s ease; pointer-events: none; z-index: 4;
-  text-align: center; white-space: nowrap;
+  text-align: center; white-space: normal; max-width: 94vw;
 }
 #hint.show { opacity: 0.82; }
+#mute {
+  position: fixed; top: 18px; right: 22px; z-index: 4; display: none;
+  font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(255,248,234,0.8); text-shadow: 0 1px 5px rgba(0,0,0,0.7); pointer-events: none;
+}
+body.muted #mute { display: block; }
 #resume {
   position: fixed; bottom: 52px; right: 24px; z-index: 4;
   font-size: 12px; font-style: italic; letter-spacing: 0.05em;
@@ -135,6 +141,7 @@ body.found #hud { opacity: 0.92; }
 </div>
 <div id="hint">W A S D &nbsp;move&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom</div>
 <div id="resume">click to look around</div>
+<div id="mute">sound off</div>
 <div id="flash"></div>
 <div id="intro">
   <div class="intro-inner">
@@ -990,6 +997,7 @@ flat in float vTile;
 in vec3 vPos; in vec3 vNor; in vec2 vUV; in vec3 vCol; in float vEmit;
 uniform sampler2D uAtlas;
 uniform sampler2DShadow uShadow;
+uniform sampler2DShadow uShadowDyn;
 uniform mat4 uShadowMat;
 uniform vec3 uCamPos, uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
 uniform float uFogDens, uTime, uEmissiveBoost, uClipZ, uBandZ, uShadowOn;
@@ -1003,13 +1011,15 @@ float shadowFactor(vec3 p, vec3 n, float ndl){
   if(proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
   float bias = 0.0011 + 0.0058 * (1.0 - ndl);
   float texel = 1.0 / 2048.0;
-  float s = 0.0;
+  float s1 = 0.0, s2 = 0.0;
   for(int x=-1;x<=1;x++){
     for(int y=-1;y<=1;y++){
-      s += texture(uShadow, vec3(proj.xy + vec2(float(x), float(y)) * texel * 1.4, proj.z - bias));
+      vec2 off = vec2(float(x), float(y)) * texel * 1.4;
+      s1 += texture(uShadow, vec3(proj.xy + off, proj.z - bias));
+      s2 += texture(uShadowDyn, vec3(proj.xy + off, proj.z - bias));
     }
   }
-  return s / 9.0;
+  return min(s1, s2) / 9.0;
 }
 void main(){
   if(vPos.z > uClipZ) discard;
@@ -1237,11 +1247,11 @@ void main(){
   float s2 = fbm(vec2(p.x * 1.9 + 3.0, p.y * 2.0 - t * 2.4));
   float streak = clamp(s1 * 0.72 + s2 * 0.5, 0.0, 1.0);
   float a = smoothstep(0.28, 0.74, streak);
-  vec3 col = mix(uTint, vec3(1.0), a * 0.9);
-  col += vec3(0.18, 0.22, 0.26) * pow(streak, 3.0);
+  vec3 col = mix(uTint, vec3(0.96, 0.99, 1.0), a * 0.82);
+  col += vec3(0.14, 0.18, 0.22) * pow(streak, 3.0);
   float edge = smoothstep(0.0, 0.22, vUV.x) * smoothstep(1.0, 0.78, vUV.x);
-  float fadeBot = smoothstep(1.0, 0.70, vUV.y);
-  float fadeTop = smoothstep(0.0, 0.035, vUV.y);
+  float fadeBot = smoothstep(1.0, 0.74, vUV.y);
+  float fadeTop = smoothstep(0.0, 0.11, vUV.y);
   float alpha = (0.42 + 0.55 * a) * edge * mix(1.0, fadeBot, 0.92) * fadeTop;
   outColor = vec4(col, alpha);
 }`;
@@ -1327,6 +1337,27 @@ function _makeProgram(gl, vsSrc, fsSrc, label) {
   return { p, u };
 }
 
+function makeShadowFBO(gl, S) {
+  const stex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, stex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, stex, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) console.warn('Shadow FBO incomplete:', status);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fbo, tex: stex, size: S };
+}
+
 function initRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 is not supported by this browser.');
@@ -1371,26 +1402,10 @@ function initRenderer(canvas) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   R.sprites = sp; R.spriteCanvas = spCv;
 
-  // shadow map
+  // shadow maps: static world (cached) + dynamic casters (per frame)
   const S = R.shadowSize;
-  const stex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, stex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-  const fbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, stex, 0);
-  gl.drawBuffers([gl.NONE]);
-  gl.readBuffer(gl.NONE);
-  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-  if (status !== gl.FRAMEBUFFER_COMPLETE) console.warn('Shadow FBO incomplete:', status);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  R.shadow = { fbo, tex: stex, size: S };
+  R.shadow = makeShadowFBO(gl, S);
+  R.shadowDyn = makeShadowFBO(gl, S);
 
   // particle buffers
   R.particle = makeParticleBuffers(gl, 2600, 2600);
@@ -2031,6 +2046,26 @@ function resolveSolids(pos, radius) {
       }
     }
   }
+  // island cliff / underside hull: keep the player outside the rock body once below the rim
+  for (let i = 0; i < World.islands.length; i++) {
+    const isl = World.islands[i];
+    const dx = pos.x - isl.x, dz = pos.z - isl.z;
+    const d = Math.hypot(dx, dz);
+    const lim = isl.walkR + radius + 0.14;
+    if (d < lim && pos.y < isl.topFn(pos.x, pos.z) - 0.65) {
+      if (d < 1e-4) { pos.x += lim; }
+      else { const k = (lim - d) / d; pos.x += dx * k; pos.z += dz * k; }
+    }
+  }
+}
+
+function addFenceSolidLine(isl, x0, z0, x1, z1, extraH) {
+  const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+  if (len < 0.3) return;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  const y0 = Math.min(isl.topFn(x0, z0), isl.topFn(x1, z1)) - 0.5;
+  const y1 = Math.max(isl.topFn(x0, z0), isl.topFn(x1, z1)) + (extraH || 1.15);
+  addSolidBox(mx, mz, 0.09, len / 2, Math.atan2(dx, dz), y0, y1, 'fence');
 }
 
 
@@ -2124,11 +2159,12 @@ function buildIslandTerrain(mb, isl, o) {
     const vary = 0.82 + 0.25 * fbm2(ia * 0.4, isl.seed, isl.seed + 7, 2);
     const cTop = [rockCol[0] * vary * 0.95, rockCol[1] * vary * 1.0, rockCol[2] * vary * 0.9];
     const cBot = [rockCol[0] * vary * 0.72, rockCol[1] * vary * 0.7, rockCol[2] * vary * 0.72];
-    const uvAt = (a) => (a / TAU) * (TAU * isl.r / uvS);
-    const i0 = mb.vert([A.x, A.y, A.z], nA, uvAt(A.a), 0, cTop, rockTile, 0);
-    const i1 = mb.vert([B.x, B.y, B.z], nB, uvAt(B.a), 0, cTop, rockTile, 0);
-    const i2 = mb.vert([C.x, C.y, C.z], nC, uvAt(B.a), rimDrop / uvS, cBot, rockTile, 0);
-    const i3 = mb.vert([D.x, D.y, D.z], nD, uvAt(A.a), rimDrop / uvS, cBot, rockTile, 0);
+    const rimU = TAU * isl.r / uvS;
+    const uA0 = (ia / segs) * rimU, uB0 = ((ia + 1) / segs) * rimU;
+    const i0 = mb.vert([A.x, A.y, A.z], nA, uA0, 0, cTop, rockTile, 0);
+    const i1 = mb.vert([B.x, B.y, B.z], nB, uB0, 0, cTop, rockTile, 0);
+    const i2 = mb.vert([C.x, C.y, C.z], nC, uB0, rimDrop / uvS, cBot, rockTile, 0);
+    const i3 = mb.vert([D.x, D.y, D.z], nD, uA0, rimDrop / uvS, cBot, rockTile, 0);
     mb.I.push(i0, i1, i2, i0, i2, i3);
   }
 
@@ -2148,25 +2184,17 @@ function buildIslandTerrain(mb, isl, o) {
     }
     rowsU.push(row);
   }
+  const uCount = TAU * isl.r * 0.72 / uvS;
   for (let k = 0; k < underRings; k++) {
     for (let ia = 0; ia < segs; ia++) {
       const ia1 = (ia + 1) % segs;
       const A = rowsU[k][ia], B = rowsU[k][ia1], C = rowsU[k + 1][ia1], D = rowsU[k + 1][ia];
-      const mk = (p, tNext) => {
-        const rad = [Math.cos(p.a), Math.sin(p.a)];
-        const dr = (tNext.r - p.r), dy = (tNext.y - p.y);
-        const drr = dr / Math.hypot(dr, dy || 1e-4), dyy = dy / Math.hypot(dr, dy || 1e-4);
-        let nx = rad[0] * (-dyy), ny = drr, nz = rad[1] * (-dyy);
-        const l = Math.hypot(nx, ny, nz) || 1;
-        return { x: isl.x + rad[0] * p.r, y: p.y, z: isl.z + rad[1] * p.r, n: [nx / l, ny / l, nz / l] };
-      };
-      // outward normals: use neighboring ring points for finite diff
       const nrm = (kk, jj) => {
         const kp = Math.min(underRings, kk + 1), km = Math.max(0, kk - 1);
         const rp = rowsU[kp][jj].r, rm = rowsU[km][jj].r;
         const tp = rowsU[kp][jj].t, tm = rowsU[km][jj].t;
-        const drdt = (rp - rm) / Math.max(1e-4, tp - tm);
-        const dydt = (rowsU[kp][jj].y - rowsU[km][jj].y) / Math.max(1e-4, tp - tm);
+        const dt = Math.max(1e-4, tp - tm);
+        const drdt = (rp - rm) / dt, dydt = (rowsU[kp][jj].y - rowsU[km][jj].y) / dt;
         const a = rowsU[kk][jj].a;
         let nx = Math.cos(a) * (-dydt), ny = drdt, nz = Math.sin(a) * (-dydt);
         const l = Math.hypot(nx, ny, nz) || 1;
@@ -2176,32 +2204,29 @@ function buildIslandTerrain(mb, isl, o) {
       const pB = [isl.x + Math.cos(B.a) * B.r, B.y, isl.z + Math.sin(B.a) * B.r];
       const pC = [isl.x + Math.cos(C.a) * C.r, C.y, isl.z + Math.sin(C.a) * C.r];
       const pD = [isl.x + Math.cos(D.a) * D.r, D.y, isl.z + Math.sin(D.a) * D.r];
-      const vv = (kk) => k === kk ? k / underRings : 0;
       const shadeAt = (p, kk) => {
         const n = fbm2(Math.cos(p.a) * 2.4 + isl.seed, Math.sin(p.a) * 2.4 + kk * 0.5, isl.seed + 41, 3);
         const t = p.t;
         const k2 = (0.95 - t * 0.26) * (0.76 + n * 0.5);
         const col = [rockCol[0] * k2, rockCol[1] * k2 * 0.97, rockCol[2] * k2 * 0.93];
-        // faint mossy patches right under the rim
         if (kk === 0) {
           const m = smoothstep(0.66, 0.86, fbm2(Math.cos(p.a) * 2 + 9, Math.sin(p.a) * 2, isl.seed + 51, 2)) * 0.34;
           return [lerp(col[0], 0.3, m), lerp(col[1], 0.42, m), lerp(col[2], 0.24, m)];
         }
         return col;
       };
-      // cumulative v by ring
-      const vOf = (kk) => { let s = 0; for (let i = 0; i < kk; i++) s += Math.hypot(rowsU[i + 1][ia].r - rowsU[i][ia].r, rowsU[i + 1][ia].y - rowsU[i][ia].y); return s / uvS; };
-      const uC = (segs) => (ia / segs) * (TAU * isl.r * 0.72 / uvS);
-      const vA = 0; // computed below relative
-      const uvA = (a, kk) => [(a / TAU) * (TAU * isl.r * 0.72 / uvS), vOf(kk)];
-      const _v = (p, kk) => vOf(kk);
+      const vOf = (kk) => {
+        let s = 0;
+        for (let i = 0; i < kk; i++) s += Math.hypot(rowsU[i + 1][ia].r - rowsU[i][ia].r, rowsU[i + 1][ia].y - rowsU[i][ia].y);
+        return s / uvS;
+      };
       const nA = nrm(k, ia), nB = nrm(k, ia1), nC = nrm(k + 1, ia1), nD = nrm(k + 1, ia);
-      const uv = (a, kk) => [(a / TAU) * (TAU * isl.r * 0.72 / uvS), vOf(kk)];
-      const uA = uv(A.a, k), uB = uv(B.a, k), uCc = uv(B.a, k + 1), uD = uv(A.a, k + 1);
-      const i0 = mb.vert(pA, nA, uA[0], uA[1], shadeAt(A, k), rockTile, 0);
-      const i1 = mb.vert(pB, nB, uB[0], uB[1], shadeAt(B, k), rockTile, 0);
-      const i2 = mb.vert(pC, nC, uC[0], uC[1], shadeAt(C, k + 1), rockTile, 0);
-      const i3 = mb.vert(pD, nD, uD[0], uD[1], shadeAt(D, k + 1), rockTile, 0);
+      const v0 = vOf(k), v1 = vOf(k + 1);
+      const uA = (ia / segs) * uCount, uB = ((ia + 1) / segs) * uCount;
+      const i0 = mb.vert(pA, nA, uA, v0, shadeAt(A, k), rockTile, 0);
+      const i1 = mb.vert(pB, nB, uB, v0, shadeAt(B, k), rockTile, 0);
+      const i2 = mb.vert(pC, nC, uB, v1, shadeAt(C, k + 1), rockTile, 0);
+      const i3 = mb.vert(pD, nD, uA, v1, shadeAt(D, k + 1), rockTile, 0);
       mb.I.push(i0, i1, i2, i0, i2, i3);
     }
   }
@@ -2623,7 +2648,9 @@ function buildHouse(mb, isl, cx, cz, w, d, rot, o) {
   const winAt = (lx, ly, lz, ry) => {
     mb.push(m4mul(m4translate(lx, ly, lz), m4rotY(ry || 0)));
     mb.box(0, 0, 0, 0.9, 0.9, 0.12, TILE.WOOD, trim, { uvScale: 1.1 });
-    mb.box(0, 0, 0.05, 0.68, 0.68, 0.1, TILE.GOLD, o.winCol || [1.08, 0.88, 0.5], { emit: o.winEmit === undefined ? 0.75 : o.winEmit, uvScale: 1.0 });
+    mb.box(0, 0, 0.05, 0.68, 0.68, 0.1, TILE.GOLD, o.winCol || [1.04, 0.8, 0.44], { emit: o.winEmit === undefined ? 0.55 : o.winEmit, uvScale: 1.0 });
+    mb.box(0, -0.5, 0.09, 1.08, 0.1, 0.24, TILE.WOOD, trim, { uvScale: 1.1 });
+    mb.box(0, 0.52, 0.07, 1.06, 0.12, 0.2, TILE.WOOD, trim, { uvScale: 1.1 });
     mb.box(0, 0, 0.11, 0.07, 0.7, 0.05, TILE.WOOD, trim, { shade: false, uvScale: 1 });
     mb.box(0, 0, 0.11, 0.7, 0.07, 0.05, TILE.WOOD, trim, { shade: false, uvScale: 1 });
     mb.box(0.5, 0, 0.09, 0.22, 0.86, 0.08, TILE.WOOD, tint(trim, 0.8), { uvScale: 1.2 });
@@ -2640,7 +2667,7 @@ function buildHouse(mb, isl, cx, cz, w, d, rot, o) {
   // roof
   mb.gable(0, wy1, 0, w, d, rise, 0.42, roofTile, roofCol, { thick: 0.24, gableCol: wallCol, gableTile: TILE.PLASTER, uvScale: 2.3 });
   // gable window
-  mb.box(0, wy1 + rise * 0.38, d / 2 + 0.06, 0.5, 0.5, 0.1, TILE.GOLD, o.winCol || [1.05, 0.85, 0.5], { emit: 0.6, uvScale: 0.9 });
+  mb.box(0, wy1 + rise * 0.38, d / 2 + 0.06, 0.5, 0.5, 0.1, TILE.GOLD, o.winCol || [1.02, 0.78, 0.42], { emit: 0.48, uvScale: 0.9 });
   mb.box(0, wy1 + rise * 0.38, d / 2 + 0.1, 0.62, 0.1, 0.08, TILE.WOOD, trim, { shade: false });
   // chimney
   const chX = w * 0.26, chZ = -d * 0.16;
@@ -2678,7 +2705,7 @@ function buildWindmill(mb, isl, cx, cz, faceRot) {
   const winAt = (ang, y, r) => {
     mb.push(m4mul(m4translate(Math.sin(ang) * r, y, Math.cos(ang) * r), m4rotY(ang)));
     mb.box(0, 0, 0, 0.62, 0.9, 0.12, TILE.WOOD, W, { uvScale: 1 });
-    mb.box(0, 0, 0.05, 0.42, 0.68, 0.1, TILE.GOLD, [1.05, 0.85, 0.48], { emit: 0.75, uvScale: 0.9 });
+    mb.box(0, 0, 0.05, 0.42, 0.68, 0.1, TILE.GOLD, [1.02, 0.8, 0.44], { emit: 0.55, uvScale: 0.9 });
     mb.box(0, 0, 0.11, 0.06, 0.7, 0.05, TILE.WOOD, W, { shade: false });
     mb.pop();
   };
@@ -2762,6 +2789,7 @@ function buildFenceLine(mb, isl, x0, z0, x1, z1, yOff, opts) {
     }
     prev = [x, y, z];
   }
+  addFenceSolidLine(isl, x0, z0, x1, z1, 1.15);
 }
 function buildFenceRect(mb, isl, cx, cz, hx, hz, rot, gateSide) {
   const pts = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
@@ -2896,7 +2924,7 @@ function buildMainPond(mb, isl, rng) {
   // waterfall at the true visual rim
   const fx = FX0 + dirX * 12.15, fz = FZ0 + dirZ * 12.15;
   const topY = isl.y - 0.2, drop = 33;
-  addWaterfall(fx, topY, fz, dirX, dirZ, 2.7, drop, { tint: [0.62, 0.84, 0.96], bulge: 2.6, rows: 24 });
+  addWaterfall(fx, topY, fz, dirX, dirZ, 2.7, drop, { tint: [0.5, 0.74, 0.9], bulge: 2.6, rows: 24 });
   World.waterfalls = World.waterfalls || [];
   World.waterfalls.push({ topX: fx, topY, topZ: fz, landX: fx + dirX * 3.0, landY: topY - drop, landZ: fz + dirZ * 3.0, dirX, dirZ, r: 26,
     x: fx + dirX * 3.0, y: topY - 5, z: fz + dirZ * 3.0 });
@@ -3171,8 +3199,10 @@ function buildTemple(mb, isl, mainIsl) {
     mb.box(sx * 3.14, floorL + wallH - 0.35, -2.0, 0.08, 0.18, 5.6, TILE.GOLD, [1.0, 0.86, 0.5], { emit: 0.25, uvScale: 1.2 });
     // hanging wreath/vine garland on side walls
     mb.push(m4mul(m4translate(sx * 3.14, floorL + 3.4, -1.4), m4rotY(-sx * PI / 2)));
-    mb.box(0, 0, 0, 0.9, 2.2, 0.07, TILE.THATCH, [0.88, 0.8, 0.68], { uvScale: 1.2 });
-    mb.box(0, 1.1, 0.04, 1.05, 0.12, 0.1, TILE.WOOD, [0.7, 0.58, 0.48], { uvScale: 1.0 });
+    mb.box(0, 0, 0, 0.95, 2.25, 0.06, TILE.PLASTER, [0.95, 0.9, 0.8], { uvScale: 1.3 });
+    mb.box(0, 0.1, 0.045, 0.55, 1.2, 0.04, TILE.PLASTER, [0.85, 0.3, 0.26], { uvScale: 1.0 });
+    mb.box(0, 1.16, 0.04, 1.12, 0.12, 0.12, TILE.GOLD, [1.02, 0.86, 0.5], { emit: 0.25, uvScale: 1.0 });
+    mb.box(0, -1.14, 0.04, 1.02, 0.1, 0.12, TILE.GOLD, [1.02, 0.86, 0.5], { emit: 0.25, uvScale: 1.0 });
     mb.pop();
   }
   // solid colliders for cella walls + altar (world space)
@@ -3503,6 +3533,7 @@ function addIronFence(mb, isl, x0, z0, x1, z1) {
     }
     prev = [x, y, z];
   }
+  addFenceSolidLine(isl, x0, z0, x1, z1, 1.6);
 }
 
 function addCandle(mb, x, y, z, h, col) {
@@ -3522,8 +3553,8 @@ function buildCrypt(mb, isl) {
   // foundation / floor
   mb.box(0, 0.1, 0, 10.8, 1.6, 12.8, TILE.CRYPT, [0.86, 0.85, 0.95], { uvScale: 2.4, topCol: [0.78, 0.78, 0.9] });
   // steps (front +z)
-  mb.box(0, 0.1, 6.9, 5.2, 1.4, 1.0, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.06) });
-  mb.box(0, 0.42, 6.66, 4.4, 1.0, 0.52, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.1) });
+  mb.box(0, 0.3 - 0.68, 6.92, 5.2, 1.36, 1.06, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.06) });
+  mb.box(0, 0.6 - 0.45, 6.66, 4.4, 0.9, 0.56, TILE.CRYPT, darkCol, { uvScale: 2.0, topCol: tint(darkCol, 1.1) });
   addPlatformBox(cx, cz, 5.42, 6.42, rot, floorY, 'stone');
   {
     const w1 = lx2(0, 6.9); addPlatformBox(w1[0], w1[1], 2.6, 0.5, rot, baseY + 0.3, 'stone');
@@ -3668,7 +3699,7 @@ function buildCrypt(mb, isl) {
       const gx = sx * 2.9, gy = isl.topFn(gx, gz);
       mb.box(gx, gy + 1.05, gz, 0.45, 2.1, 0.45, TILE.CRYPT, [0.74, 0.72, 0.9], { uvScale: 1.4 });
       mb.box(gx, gy + 2.2, gz, 0.62, 0.25, 0.62, TILE.CRYPT, [0.8, 0.78, 0.96], { uvScale: 1.4 });
-      mb.sphere(gx, gy + 2.5, gz, 0.2, 0.24, 0.2, 8, 5, TILE.PLASTER, [0.5, 1.12, 0.68], { emit: 1.3, uvScale: 0.8 });
+      mb.sphere(gx, gy + 2.5, gz, 0.2, 0.24, 0.2, 8, 5, TILE.PLASTER, [0.32, 1.0, 0.52], { emit: 0.8, uvScale: 0.8 });
       World.flames.push({ x: gx, y: gy + 2.62, z: gz, s: 0.55, col: [0.38, 1.0, 0.55] });
       addSolidCircle(gx, gz, 0.42, gy - 0.2, gy + 2.4, 'gatepost');
     }
@@ -3780,7 +3811,7 @@ function addSteppingRock(mb, x, topY, z, r, seed, opts) {
   addMossPatch(mb, x + (rng() - 0.5) * r * 0.5, topY, z + (rng() - 0.5) * r * 0.5, r * 0.28, seed + 5, [0.88, 1.0, 0.82]);
   addGrassTuft(mb, x + (rng() - 0.5) * r * 0.7, topY, z + (rng() - 0.5) * r * 0.7, rng, 0.45, opts.grassCol);
   if (opts.tree) {
-    const style = opts.tree, tt = style === 'dead' ? 3.0 : 3.6;
+    const style = opts.tree;
     addTree(mb, x, topY, z, rng, style, { scale: opts.treeScale || 0.8, leafCol: opts.leafCol, solid: opts.solidTree !== false });
     if (opts.solidTree === false) { /* no solid */ }
   }
@@ -3897,7 +3928,9 @@ function buildWorld() {
   const mainPond = buildMainPond(MB, mainIsl, rngF);
 
   // main nature
-  addKeepOut(mainIsl, 0, 27.4, 2.6);
+  addKeepOut(mainIsl, 0, 28.0, 4.2);
+  addKeepOut(mainIsl, 5.5, 21.3, 5.8);
+  addKeepOut(mainIsl, 2.2, 15.2, 2.0);
   const rngM = makeRng(1011);
   {
     const t1 = [-4, -23]; addTree(MB, t1[0], mainIsl.topFn(t1[0], t1[1]), t1[1], rngM, 'oak', { scale: 1.65, leafCol: [0.86, 1.08, 0.74] }); addKeepOut(mainIsl, t1[0], t1[1], 3.2);
@@ -3984,9 +4017,9 @@ function buildWorld() {
   // ======================= CRYPT ISLE =======================
   const cryptIsl = makeIsland({ id: 'crypt', name: 'Haunted Crypt', x: 0, y: 4, z: 86, r: 19, seed: 505, noiseAmp: 0.1, keepOut: [], bumps: [] });
   buildIslandTerrain(MB, cryptIsl, {
-    rings: 12, segs: 60, depth: 1.35, spikes: 9, rockTile: TILE.DARKROCK, topColor: [0.6, 0.65, 0.72], underCol: [0.62, 0.6, 0.74],
+    rings: 12, segs: 60, depth: 1.35, spikes: 9, rockTile: TILE.DARKROCK, topColor: [0.46, 0.49, 0.52], underCol: [0.62, 0.6, 0.74],
     topColFn: (function () {
-      const base = topColorDefault(cryptIsl, [0.66, 0.72, 0.74]);
+      const base = topColorDefault(cryptIsl, [0.5, 0.52, 0.54]);
       return (x, z, y) => {
         const c = base(x, z, y);
         const n = fbm2(x * 0.13 + 7, z * 0.13, cryptIsl.seed + 4, 2);
@@ -4001,7 +4034,7 @@ function buildWorld() {
   scatterTrees(MB, cryptIsl, rngCr, 2, ['dead'], { scale: 0.95, margin: 0.8, spacing: 4.5, maxR: 17 });
   scatterRocks(MB, cryptIsl, rngCr, 10, { min: 0.45, max: 1.2, tile: TILE.DARKROCK, col: [0.72, 0.7, 0.86], moss: 0.25, margin: 0.4 });
   scatterMoss(MB, cryptIsl, rngCr, 12, 0.3);
-  scatterGrass(MB, cryptIsl, rngCr, 65, { col: [0.74, 0.78, 0.62] });
+  scatterGrass(MB, cryptIsl, rngCr, 55, { col: [0.6, 0.62, 0.52], height: 0.42 });
   scatterFlowers(MB, cryptIsl, rngCr, 12, [[0.86, 0.9, 1.1], [0.8, 1.1, 0.95]], 0.6);
   scatterBushes(MB, cryptIsl, rngCr, 3, [0.64, 0.74, 0.76]);
   scatterVines(MB, cryptIsl, rngCr, 26, [Math.PI / 2], { skipWidth: 0.35, maxLen: 6.5, col: [0.6, 0.68, 0.62] });
@@ -4066,6 +4099,15 @@ function buildWorld() {
     lights: { cave: caveInfo.light, temple: templeInfo.light, crypt: cryptInfo.light }
   };
   World.ambientEmitters = { smoke: World.smokeEmitters, flames: World.flames };
+  // water zones for splash audio/fx
+  World.waterZones = [
+    { x: mainIsl.x - 16, z: mainIsl.z + 13, r: 4.2, y: mainIsl.y - 0.2 },
+    { x: 0, z: 0, r: 0, y: 0 }
+  ];
+  for (let d = 3.8; d <= 12.2; d += 1.0) {
+    World.waterZones.push({ x: (mainIsl.x - 16) - 0.6 * d, z: (mainIsl.z + 13) + 0.8 * d, r: 1.45, y: mainIsl.y - 0.22 });
+  }
+  World.waterZones.push({ x: caveInfo.pool.x, z: caveInfo.pool.z, r: 3.25, y: caveInfo.poolY, pool: true });
   return World.info;
 }
 
@@ -4778,9 +4820,9 @@ function initPlayerModel() {
   });
   M.wings = buildPlayerPart(mb => {
     for (const s of [-1, 1]) {
-      const rootF = [s * 0.14, 0.02, 0.02], rootB = [s * 0.16, 0.0, -0.55];
-      const midF = [s * 1.05, 0.2, -0.08], midB = [s * 1.0, 0.12, -0.92];
-      const tipF = [s * 2.2, 0.12, -0.62], tipB = [s * 2.02, 0.06, -1.22];
+      const rootF = [s * 0.14, 0.02, 0.02], rootB = [s * 0.16, -0.04, -0.58];
+      const midF = [s * 1.05, 0.36, -0.08], midB = [s * 1.0, 0.14, -0.98];
+      const tipF = [s * 2.2, 0.5, -0.58], tipB = [s * 2.02, 0.16, -1.28];
       const inner = tint(wool, 1.0), outer = tint(wool, 0.9);
       if (s > 0) {
         mb.quad(rootB, rootF, midF, midB, inner, TILE.PLASTER, { doubleSided: true, uvScale: 1.3, emit: 0.14 });
@@ -4878,12 +4920,12 @@ const Game = {
   bridgeForming: false, bridgeReady: false, bridgeT: 0, bridgeScheduled: -1,
   bridgeVisibleZ: -10000, bridgeBandZ: 0, bridgeBandI: 0,
   treasuresFound: 0, endingShown: false, endingAt: -1, endingOverlay: false,
-  hintT: 0, firstFrame: true
+  hintT: 0, firstFrame: true, staticShadowDirty: true, resumedHideT: 0, hadLock: false, usedDragLook: false, ghostT: 4, inWater: false
 };
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false, isDown: false
+  pointerLocked: false
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -4938,10 +4980,12 @@ function setupUI() {
   });
   document.addEventListener('pointerlockchange', () => {
     Input.pointerLocked = document.pointerLockElement === canvas;
+    if (Input.pointerLocked) Game.hadLock = true; else Game.resumedHideT = Game.time + 8;
     updateResumeHint();
   });
   document.addEventListener('mousemove', (e) => {
     if (!Game.started) return;
+    if (Input.dragging && !Input.pointerLocked) Game.usedDragLook = true;
     if (Input.pointerLocked || Input.dragging) {
       Input.mouseDX += e.movementX || 0;
       Input.mouseDY += e.movementY || 0;
@@ -4960,7 +5004,8 @@ function setupUI() {
 function updateResumeHint() {
   const el = document.getElementById('resume');
   if (!el) return;
-  const show = Game.started && !Input.pointerLocked && !Game.endingOverlay;
+  const supported = !!(R.canvas && R.canvas.requestPointerLock);
+  const show = supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
   el.classList.toggle('show', show);
 }
 
@@ -4981,6 +5026,7 @@ function startExperience() {
   const hint = document.getElementById('hint');
   if (hint) hint.classList.add('show');
   Game.hintT = 0;
+  Game.resumedHideT = Game.time + 12;
   const canvas = R.canvas;
   if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   updateResumeHint();
@@ -4999,7 +5045,7 @@ function setupInput(canvas) {
         document.body.classList.toggle('fp', Player.firstPerson);
       }
     }
-    if (e.code === 'KeyM') AudioSys.toggleMute();
+    if (e.code === 'KeyM') { const mm = AudioSys.toggleMute(); document.body.classList.toggle('muted', !!mm); }
     if (e.code === 'Enter' && !Game.started) startExperience();
     if (e.code === 'Escape' && Game.endingOverlay) {
       const endEl = document.getElementById('end');
@@ -5009,8 +5055,6 @@ function setupInput(canvas) {
   });
   window.addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
   window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 0) Input.isDown = true; });
-  window.addEventListener('mouseup', () => { Input.isDown = false; });
 }
 
 function gatherInput() {
@@ -5040,6 +5084,16 @@ function updateGame(dt) {
     inp = gatherInput();
     if (Game.endingOverlay) { inp.jumpHeld = false; inp.jumpPressed = false; }
     updatePlayer(dt, inp);
+    // water entry splash
+    let inWater = false, waterZone = null;
+    for (const wz of World.waterZones) {
+      if (Player.pos.y < wz.y + 0.2 && Math.hypot(Player.pos.x - wz.x, Player.pos.z - wz.z) < wz.r) { inWater = true; waterZone = wz; break; }
+    }
+    if (inWater && !Game.inWater && Player.vel.y <= 0.5) {
+      AudioSys.splash();
+      spawnSplashFx(Player.pos.x, waterZone.y, Player.pos.z, !!waterZone.pool);
+    }
+    Game.inWater = inWater;
     // hint fade timing
     Game.hintT += dt;
     if (Game.hintT > 13 && Game.hintT < 13.2) { const hint = document.getElementById('hint'); if (hint) hint.classList.remove('show'); }
@@ -5075,9 +5129,11 @@ function updateGame(dt) {
     Game.bridgeVisibleZ = front;
     Game.bridgeBandZ = front;
     Game.bridgeBandI = 1;
+    Game.staticShadowDirty = true;
     if (Game.bridgeT >= 1) {
       Game.bridgeForming = false; Game.bridgeReady = true;
       Game.bridgeVisibleZ = br.z1 + 6;
+      Game.staticShadowDirty = true;
     }
   } else if (Game.bridgeReady) {
     Game.bridgeBandI = Math.max(0, Game.bridgeBandI - dt * 0.75);
@@ -5115,6 +5171,15 @@ function updateGame(dt) {
   const templeLvl = clamp(1 - (Math.hypot(Player.pos.x - ti.treasure[0], Player.pos.z - ti.treasure[2]) - 4) / 16, 0, 1);
   AudioSys.update(dt, { fall: fallLvl, cave: caveLvl, crypt: cryptLvl, temple: templeLvl, gliding: Player.gliding && Game.started });
   Game.vitals = { fallLvl, caveLvl, cryptLvl, templeLvl };
+  // ghostly sighs when near the crypt spirits
+  Game.ghostT -= dt;
+  if (Game.ghostT <= 0) {
+    Game.ghostT = 5 + Math.random() * 7;
+    let nd = 1e9;
+    for (const g of World.ghosts) { const gp = ghostPos(g, t); const d = Math.hypot(Player.pos.x - gp.x, Player.pos.y + 1 - gp.y, Player.pos.z - gp.z); if (d < nd) nd = d; }
+    if (nd < 16 && Game.started) AudioSys.ghost();
+  }
+  updateResumeHint();
 
   // flash overlay
   const flash = document.getElementById('flash');
@@ -5143,6 +5208,13 @@ function updateTransforms(dt, time) {
 }
 
 // ------------------------------- collect / end ------------------------------
+function spawnSplashFx(x, y, z, cyan) {
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * TAU + Math.random() * 0.4, sp = 0.9 + Math.random() * 1.8;
+    FX.spawn({ x: x + Math.cos(a) * 0.25, y: y + 0.06, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * sp, vy: 1.1 + Math.random() * 1.8, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35, size: 0.16 + Math.random() * 0.2, r: cyan ? 0.5 : 0.82, g: cyan ? 0.95 : 0.93, b: 1.0, a: 0.8, sprite: Math.random() < 0.5 ? 2 : 0, add: true, grav: 9, drag: 0.9, fadePow: 1.3 });
+  }
+  FX.spawn({ x, y: y + 0.08, z, life: 0.4, size: 0.9, r: 0.8, g: 0.95, b: 1.0, a: 0.4, sprite: 0, add: true, grow: 1.6, fadePow: 1.6 });
+}
 function collectTreasure(tr) {
   if (tr.collected) return;
   tr.collected = true; Game.treasuresFound++;
@@ -5171,15 +5243,15 @@ function triggerEnding() {
 }
 
 // ------------------------------- rendering ----------------------------------
-function renderShadow() {
+function renderStaticShadow() {
   const gl = R.gl, sp = R.progs.shadow;
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.shadow.fbo);
   gl.viewport(0, 0, R.shadow.size, R.shadow.size);
   gl.depthMask(true);
-  gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
   gl.enable(gl.CULL_FACE);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(sp.p);
   gl.uniformMatrix4fv(sp.u.uLightVP, false, shadowVP);
   gl.uniform1f(sp.u.uClipZ, 1e9);
@@ -5192,6 +5264,21 @@ function renderShadow() {
     gl.drawElements(gl.TRIANGLES, World.bridge.mesh.count, gl.UNSIGNED_INT, 0);
     gl.uniform1f(sp.u.uClipZ, 1e9);
   }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+function renderDynamicShadow() {
+  const gl = R.gl, sp = R.progs.shadow;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, R.shadowDyn.fbo);
+  gl.viewport(0, 0, R.shadowDyn.size, R.shadowDyn.size);
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.enable(gl.CULL_FACE);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(sp.p);
+  gl.uniformMatrix4fv(sp.u.uLightVP, false, shadowVP);
+  gl.uniform1f(sp.u.uClipZ, 1e9);
   const drawM = (mesh, m) => {
     if (!mesh || mesh.count === 0) return;
     gl.uniformMatrix4fv(sp.u.uModel, false, m);
@@ -5241,7 +5328,8 @@ function renderFrame() {
   const vp = Player.vp;
   if (!shadowVP) computeShadowVP();
 
-  renderShadow();
+  if (Game.staticShadowDirty) { renderStaticShadow(); Game.staticShadowDirty = false; }
+  renderDynamicShadow();
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, R.W, R.H);
@@ -5294,6 +5382,7 @@ function renderFrame() {
   gl.uniform3f(mp.u.uBandCol, 1.4 * bi, 1.05 * bi, 0.5 * bi);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.atlas); gl.uniform1i(mp.u.uAtlas, 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.shadow.tex); gl.uniform1i(mp.u.uShadow, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.shadowDyn.tex); gl.uniform1i(mp.u.uShadowDyn, 3);
   gl.uniformMatrix4fv(mp.u.uModel, false, IDENT);
   gl.bindVertexArray(World.staticMesh.vao);
   gl.drawElements(gl.TRIANGLES, World.staticMesh.count, gl.UNSIGNED_INT, 0);
@@ -5444,12 +5533,12 @@ function initAmbientState() {
   Emit.acc = {};
   for (const t of World.treasures) {
     FX.spawn({
-      x: t.pos[0], y: t.pos[1], z: t.pos[2], persistent: true, custom: true, add: true, sprite: 0, size: 1.9, r: 1.0, g: 0.8, b: 0.38, a: 0.28,
+      x: t.pos[0], y: t.pos[1], z: t.pos[2], persistent: true, custom: true, add: true, sprite: 0, size: 1.45, r: 1.0, g: 0.8, b: 0.38, a: 0.2,
       updateFn: (p, dt, time) => {
         if (t.collected) { p.dead = true; return; }
         p.x = t.pos[0]; p.y = t.pos[1] + Math.sin(time * 1.6 + t.phase) * 0.15; p.z = t.pos[2];
         const pul = 0.5 + 0.5 * Math.sin(time * 2.3 + t.phase);
-        p.size = 1.7 + pul * 0.55; p.a = 0.2 + pul * 0.12;
+        p.size = 1.35 + pul * 0.4; p.a = 0.16 + pul * 0.08;
       }
     });
   }
@@ -5523,6 +5612,13 @@ function updateAmbient(dt, time) {
         vx: wf.dirX * 0.3 + (Math.random() - 0.5) * 0.5, vy: 0.25 + Math.random() * 0.65, vz: wf.dirZ * 0.3 + (Math.random() - 0.5) * 0.5,
         life: 2.4 + Math.random() * 2.4, size: 1.1 + Math.random() * 1.6, grow: 1.8,
         r: 0.88, g: 0.94, b: 1.0, a: 0.22, sprite: 1, add: false, drag: 0.25, fadePow: 1.1
+      });
+    }
+    if (Math.random() < dt * 9) {
+      FX.spawn({
+        x: wf.topX + wf.dirX * 0.4 + (Math.random() - 0.5) * 2.2, y: wf.topY + 0.12, z: wf.topZ + wf.dirZ * 0.4 + (Math.random() - 0.5) * 1.4,
+        vx: wf.dirX * 0.9, vy: -0.6 - Math.random() * 0.9, vz: wf.dirZ * 0.9,
+        life: 0.7 + Math.random() * 0.6, size: 0.5 + Math.random() * 0.4, grow: 1.3, r: 0.88, g: 0.95, b: 1.0, a: 0.3, sprite: 0, add: true, drag: 0.6, fadePow: 1.2
       });
     }
     if (Math.random() < dt * 26) {
@@ -5654,11 +5750,11 @@ function updateAmbient(dt, time) {
         life: 4 + Math.random() * 3, size: 0.09 + Math.random() * 0.08, r: 1.05, g: 0.98, b: 0.78, a: 0.65, sprite: 0, add: true, drag: 0.1, fadeIn: 0.8, fadePow: 1.0
       });
     }
-    if (Math.random() < dt * 1.4) {
-      const a = Math.random() * TAU, r = 4 + Math.random() * 10;
+    if (Math.random() < dt * 0.75) {
+      const a = Math.random() * TAU, r = 6 + Math.random() * 11;
       FX.spawn({
-        x: pl.x + Math.cos(a) * r, y: pl.y + 0.5 + Math.random() * 2.6, z: pl.z + Math.sin(a) * r,
-        vx: 0.12, vy: 0.1, vz: 0.04, life: 4.5 + Math.random() * 2.5, size: 0.4 + Math.random() * 0.3, r: 1.0, g: 0.96, b: 0.82, a: 0.16, sprite: 0, add: true, drag: 0.1, fadeIn: 1.0, fadePow: 1.0
+        x: pl.x + Math.cos(a) * r, y: pl.y + 0.6 + Math.random() * 2.6, z: pl.z + Math.sin(a) * r,
+        vx: 0.12, vy: 0.1, vz: 0.04, life: 4.5 + Math.random() * 2.5, size: 0.28 + Math.random() * 0.22, r: 1.0, g: 0.96, b: 0.82, a: 0.1, sprite: 0, add: true, drag: 0.1, fadeIn: 1.0, fadePow: 1.0
       });
     }
   }

@@ -87,11 +87,12 @@ function buildIslandTerrain(mb, isl, o) {
     const vary = 0.82 + 0.25 * fbm2(ia * 0.4, isl.seed, isl.seed + 7, 2);
     const cTop = [rockCol[0] * vary * 0.95, rockCol[1] * vary * 1.0, rockCol[2] * vary * 0.9];
     const cBot = [rockCol[0] * vary * 0.72, rockCol[1] * vary * 0.7, rockCol[2] * vary * 0.72];
-    const uvAt = (a) => (a / TAU) * (TAU * isl.r / uvS);
-    const i0 = mb.vert([A.x, A.y, A.z], nA, uvAt(A.a), 0, cTop, rockTile, 0);
-    const i1 = mb.vert([B.x, B.y, B.z], nB, uvAt(B.a), 0, cTop, rockTile, 0);
-    const i2 = mb.vert([C.x, C.y, C.z], nC, uvAt(B.a), rimDrop / uvS, cBot, rockTile, 0);
-    const i3 = mb.vert([D.x, D.y, D.z], nD, uvAt(A.a), rimDrop / uvS, cBot, rockTile, 0);
+    const rimU = TAU * isl.r / uvS;
+    const uA0 = (ia / segs) * rimU, uB0 = ((ia + 1) / segs) * rimU;
+    const i0 = mb.vert([A.x, A.y, A.z], nA, uA0, 0, cTop, rockTile, 0);
+    const i1 = mb.vert([B.x, B.y, B.z], nB, uB0, 0, cTop, rockTile, 0);
+    const i2 = mb.vert([C.x, C.y, C.z], nC, uB0, rimDrop / uvS, cBot, rockTile, 0);
+    const i3 = mb.vert([D.x, D.y, D.z], nD, uA0, rimDrop / uvS, cBot, rockTile, 0);
     mb.I.push(i0, i1, i2, i0, i2, i3);
   }
 
@@ -111,25 +112,17 @@ function buildIslandTerrain(mb, isl, o) {
     }
     rowsU.push(row);
   }
+  const uCount = TAU * isl.r * 0.72 / uvS;
   for (let k = 0; k < underRings; k++) {
     for (let ia = 0; ia < segs; ia++) {
       const ia1 = (ia + 1) % segs;
       const A = rowsU[k][ia], B = rowsU[k][ia1], C = rowsU[k + 1][ia1], D = rowsU[k + 1][ia];
-      const mk = (p, tNext) => {
-        const rad = [Math.cos(p.a), Math.sin(p.a)];
-        const dr = (tNext.r - p.r), dy = (tNext.y - p.y);
-        const drr = dr / Math.hypot(dr, dy || 1e-4), dyy = dy / Math.hypot(dr, dy || 1e-4);
-        let nx = rad[0] * (-dyy), ny = drr, nz = rad[1] * (-dyy);
-        const l = Math.hypot(nx, ny, nz) || 1;
-        return { x: isl.x + rad[0] * p.r, y: p.y, z: isl.z + rad[1] * p.r, n: [nx / l, ny / l, nz / l] };
-      };
-      // outward normals: use neighboring ring points for finite diff
       const nrm = (kk, jj) => {
         const kp = Math.min(underRings, kk + 1), km = Math.max(0, kk - 1);
         const rp = rowsU[kp][jj].r, rm = rowsU[km][jj].r;
         const tp = rowsU[kp][jj].t, tm = rowsU[km][jj].t;
-        const drdt = (rp - rm) / Math.max(1e-4, tp - tm);
-        const dydt = (rowsU[kp][jj].y - rowsU[km][jj].y) / Math.max(1e-4, tp - tm);
+        const dt = Math.max(1e-4, tp - tm);
+        const drdt = (rp - rm) / dt, dydt = (rowsU[kp][jj].y - rowsU[km][jj].y) / dt;
         const a = rowsU[kk][jj].a;
         let nx = Math.cos(a) * (-dydt), ny = drdt, nz = Math.sin(a) * (-dydt);
         const l = Math.hypot(nx, ny, nz) || 1;
@@ -139,32 +132,29 @@ function buildIslandTerrain(mb, isl, o) {
       const pB = [isl.x + Math.cos(B.a) * B.r, B.y, isl.z + Math.sin(B.a) * B.r];
       const pC = [isl.x + Math.cos(C.a) * C.r, C.y, isl.z + Math.sin(C.a) * C.r];
       const pD = [isl.x + Math.cos(D.a) * D.r, D.y, isl.z + Math.sin(D.a) * D.r];
-      const vv = (kk) => k === kk ? k / underRings : 0;
       const shadeAt = (p, kk) => {
         const n = fbm2(Math.cos(p.a) * 2.4 + isl.seed, Math.sin(p.a) * 2.4 + kk * 0.5, isl.seed + 41, 3);
         const t = p.t;
         const k2 = (0.95 - t * 0.26) * (0.76 + n * 0.5);
         const col = [rockCol[0] * k2, rockCol[1] * k2 * 0.97, rockCol[2] * k2 * 0.93];
-        // faint mossy patches right under the rim
         if (kk === 0) {
           const m = smoothstep(0.66, 0.86, fbm2(Math.cos(p.a) * 2 + 9, Math.sin(p.a) * 2, isl.seed + 51, 2)) * 0.34;
           return [lerp(col[0], 0.3, m), lerp(col[1], 0.42, m), lerp(col[2], 0.24, m)];
         }
         return col;
       };
-      // cumulative v by ring
-      const vOf = (kk) => { let s = 0; for (let i = 0; i < kk; i++) s += Math.hypot(rowsU[i + 1][ia].r - rowsU[i][ia].r, rowsU[i + 1][ia].y - rowsU[i][ia].y); return s / uvS; };
-      const uC = (segs) => (ia / segs) * (TAU * isl.r * 0.72 / uvS);
-      const vA = 0; // computed below relative
-      const uvA = (a, kk) => [(a / TAU) * (TAU * isl.r * 0.72 / uvS), vOf(kk)];
-      const _v = (p, kk) => vOf(kk);
+      const vOf = (kk) => {
+        let s = 0;
+        for (let i = 0; i < kk; i++) s += Math.hypot(rowsU[i + 1][ia].r - rowsU[i][ia].r, rowsU[i + 1][ia].y - rowsU[i][ia].y);
+        return s / uvS;
+      };
       const nA = nrm(k, ia), nB = nrm(k, ia1), nC = nrm(k + 1, ia1), nD = nrm(k + 1, ia);
-      const uv = (a, kk) => [(a / TAU) * (TAU * isl.r * 0.72 / uvS), vOf(kk)];
-      const uA = uv(A.a, k), uB = uv(B.a, k), uCc = uv(B.a, k + 1), uD = uv(A.a, k + 1);
-      const i0 = mb.vert(pA, nA, uA[0], uA[1], shadeAt(A, k), rockTile, 0);
-      const i1 = mb.vert(pB, nB, uB[0], uB[1], shadeAt(B, k), rockTile, 0);
-      const i2 = mb.vert(pC, nC, uC[0], uC[1], shadeAt(C, k + 1), rockTile, 0);
-      const i3 = mb.vert(pD, nD, uD[0], uD[1], shadeAt(D, k + 1), rockTile, 0);
+      const v0 = vOf(k), v1 = vOf(k + 1);
+      const uA = (ia / segs) * uCount, uB = ((ia + 1) / segs) * uCount;
+      const i0 = mb.vert(pA, nA, uA, v0, shadeAt(A, k), rockTile, 0);
+      const i1 = mb.vert(pB, nB, uB, v0, shadeAt(B, k), rockTile, 0);
+      const i2 = mb.vert(pC, nC, uB, v1, shadeAt(C, k + 1), rockTile, 0);
+      const i3 = mb.vert(pD, nD, uA, v1, shadeAt(D, k + 1), rockTile, 0);
       mb.I.push(i0, i1, i2, i0, i2, i3);
     }
   }

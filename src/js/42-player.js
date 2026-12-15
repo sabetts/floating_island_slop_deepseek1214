@@ -329,9 +329,9 @@ function initPlayerModel() {
   });
   M.wings = buildPlayerPart(mb => {
     for (const s of [-1, 1]) {
-      const rootF = [s * 0.14, 0.02, 0.02], rootB = [s * 0.16, 0.0, -0.55];
-      const midF = [s * 1.05, 0.2, -0.08], midB = [s * 1.0, 0.12, -0.92];
-      const tipF = [s * 2.2, 0.12, -0.62], tipB = [s * 2.02, 0.06, -1.22];
+      const rootF = [s * 0.14, 0.02, 0.02], rootB = [s * 0.16, -0.04, -0.58];
+      const midF = [s * 1.05, 0.36, -0.08], midB = [s * 1.0, 0.14, -0.98];
+      const tipF = [s * 2.2, 0.5, -0.58], tipB = [s * 2.02, 0.16, -1.28];
       const inner = tint(wool, 1.0), outer = tint(wool, 0.9);
       if (s > 0) {
         mb.quad(rootB, rootF, midF, midB, inner, TILE.PLASTER, { doubleSided: true, uvScale: 1.3, emit: 0.14 });

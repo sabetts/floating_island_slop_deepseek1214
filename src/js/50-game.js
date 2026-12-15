@@ -10,12 +10,12 @@ const Game = {
   bridgeForming: false, bridgeReady: false, bridgeT: 0, bridgeScheduled: -1,
   bridgeVisibleZ: -10000, bridgeBandZ: 0, bridgeBandI: 0,
   treasuresFound: 0, endingShown: false, endingAt: -1, endingOverlay: false,
-  hintT: 0, firstFrame: true
+  hintT: 0, firstFrame: true, staticShadowDirty: true, resumedHideT: 0, hadLock: false, usedDragLook: false, ghostT: 4, inWater: false
 };
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false, isDown: false
+  pointerLocked: false
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -70,10 +70,12 @@ function setupUI() {
   });
   document.addEventListener('pointerlockchange', () => {
     Input.pointerLocked = document.pointerLockElement === canvas;
+    if (Input.pointerLocked) Game.hadLock = true; else Game.resumedHideT = Game.time + 8;
     updateResumeHint();
   });
   document.addEventListener('mousemove', (e) => {
     if (!Game.started) return;
+    if (Input.dragging && !Input.pointerLocked) Game.usedDragLook = true;
     if (Input.pointerLocked || Input.dragging) {
       Input.mouseDX += e.movementX || 0;
       Input.mouseDY += e.movementY || 0;
@@ -92,7 +94,8 @@ function setupUI() {
 function updateResumeHint() {
   const el = document.getElementById('resume');
   if (!el) return;
-  const show = Game.started && !Input.pointerLocked && !Game.endingOverlay;
+  const supported = !!(R.canvas && R.canvas.requestPointerLock);
+  const show = supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
   el.classList.toggle('show', show);
 }
 
@@ -113,6 +116,7 @@ function startExperience() {
   const hint = document.getElementById('hint');
   if (hint) hint.classList.add('show');
   Game.hintT = 0;
+  Game.resumedHideT = Game.time + 12;
   const canvas = R.canvas;
   if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   updateResumeHint();
@@ -131,7 +135,7 @@ function setupInput(canvas) {
         document.body.classList.toggle('fp', Player.firstPerson);
       }
     }
-    if (e.code === 'KeyM') AudioSys.toggleMute();
+    if (e.code === 'KeyM') { const mm = AudioSys.toggleMute(); document.body.classList.toggle('muted', !!mm); }
     if (e.code === 'Enter' && !Game.started) startExperience();
     if (e.code === 'Escape' && Game.endingOverlay) {
       const endEl = document.getElementById('end');
@@ -141,8 +145,6 @@ function setupInput(canvas) {
   });
   window.addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
   window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 0) Input.isDown = true; });
-  window.addEventListener('mouseup', () => { Input.isDown = false; });
 }
 
 function gatherInput() {
@@ -172,6 +174,16 @@ function updateGame(dt) {
     inp = gatherInput();
     if (Game.endingOverlay) { inp.jumpHeld = false; inp.jumpPressed = false; }
     updatePlayer(dt, inp);
+    // water entry splash
+    let inWater = false, waterZone = null;
+    for (const wz of World.waterZones) {
+      if (Player.pos.y < wz.y + 0.2 && Math.hypot(Player.pos.x - wz.x, Player.pos.z - wz.z) < wz.r) { inWater = true; waterZone = wz; break; }
+    }
+    if (inWater && !Game.inWater && Player.vel.y <= 0.5) {
+      AudioSys.splash();
+      spawnSplashFx(Player.pos.x, waterZone.y, Player.pos.z, !!waterZone.pool);
+    }
+    Game.inWater = inWater;
     // hint fade timing
     Game.hintT += dt;
     if (Game.hintT > 13 && Game.hintT < 13.2) { const hint = document.getElementById('hint'); if (hint) hint.classList.remove('show'); }
@@ -207,9 +219,11 @@ function updateGame(dt) {
     Game.bridgeVisibleZ = front;
     Game.bridgeBandZ = front;
     Game.bridgeBandI = 1;
+    Game.staticShadowDirty = true;
     if (Game.bridgeT >= 1) {
       Game.bridgeForming = false; Game.bridgeReady = true;
       Game.bridgeVisibleZ = br.z1 + 6;
+      Game.staticShadowDirty = true;
     }
   } else if (Game.bridgeReady) {
     Game.bridgeBandI = Math.max(0, Game.bridgeBandI - dt * 0.75);
@@ -247,6 +261,15 @@ function updateGame(dt) {
   const templeLvl = clamp(1 - (Math.hypot(Player.pos.x - ti.treasure[0], Player.pos.z - ti.treasure[2]) - 4) / 16, 0, 1);
   AudioSys.update(dt, { fall: fallLvl, cave: caveLvl, crypt: cryptLvl, temple: templeLvl, gliding: Player.gliding && Game.started });
   Game.vitals = { fallLvl, caveLvl, cryptLvl, templeLvl };
+  // ghostly sighs when near the crypt spirits
+  Game.ghostT -= dt;
+  if (Game.ghostT <= 0) {
+    Game.ghostT = 5 + Math.random() * 7;
+    let nd = 1e9;
+    for (const g of World.ghosts) { const gp = ghostPos(g, t); const d = Math.hypot(Player.pos.x - gp.x, Player.pos.y + 1 - gp.y, Player.pos.z - gp.z); if (d < nd) nd = d; }
+    if (nd < 16 && Game.started) AudioSys.ghost();
+  }
+  updateResumeHint();
 
   // flash overlay
   const flash = document.getElementById('flash');
@@ -275,6 +298,13 @@ function updateTransforms(dt, time) {
 }
 
 // ------------------------------- collect / end ------------------------------
+function spawnSplashFx(x, y, z, cyan) {
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * TAU + Math.random() * 0.4, sp = 0.9 + Math.random() * 1.8;
+    FX.spawn({ x: x + Math.cos(a) * 0.25, y: y + 0.06, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * sp, vy: 1.1 + Math.random() * 1.8, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35, size: 0.16 + Math.random() * 0.2, r: cyan ? 0.5 : 0.82, g: cyan ? 0.95 : 0.93, b: 1.0, a: 0.8, sprite: Math.random() < 0.5 ? 2 : 0, add: true, grav: 9, drag: 0.9, fadePow: 1.3 });
+  }
+  FX.spawn({ x, y: y + 0.08, z, life: 0.4, size: 0.9, r: 0.8, g: 0.95, b: 1.0, a: 0.4, sprite: 0, add: true, grow: 1.6, fadePow: 1.6 });
+}
 function collectTreasure(tr) {
   if (tr.collected) return;
   tr.collected = true; Game.treasuresFound++;
@@ -303,15 +333,15 @@ function triggerEnding() {
 }
 
 // ------------------------------- rendering ----------------------------------
-function renderShadow() {
+function renderStaticShadow() {
   const gl = R.gl, sp = R.progs.shadow;
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.shadow.fbo);
   gl.viewport(0, 0, R.shadow.size, R.shadow.size);
   gl.depthMask(true);
-  gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
   gl.enable(gl.CULL_FACE);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(sp.p);
   gl.uniformMatrix4fv(sp.u.uLightVP, false, shadowVP);
   gl.uniform1f(sp.u.uClipZ, 1e9);
@@ -324,6 +354,21 @@ function renderShadow() {
     gl.drawElements(gl.TRIANGLES, World.bridge.mesh.count, gl.UNSIGNED_INT, 0);
     gl.uniform1f(sp.u.uClipZ, 1e9);
   }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+function renderDynamicShadow() {
+  const gl = R.gl, sp = R.progs.shadow;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, R.shadowDyn.fbo);
+  gl.viewport(0, 0, R.shadowDyn.size, R.shadowDyn.size);
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.enable(gl.CULL_FACE);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(sp.p);
+  gl.uniformMatrix4fv(sp.u.uLightVP, false, shadowVP);
+  gl.uniform1f(sp.u.uClipZ, 1e9);
   const drawM = (mesh, m) => {
     if (!mesh || mesh.count === 0) return;
     gl.uniformMatrix4fv(sp.u.uModel, false, m);
@@ -373,7 +418,8 @@ function renderFrame() {
   const vp = Player.vp;
   if (!shadowVP) computeShadowVP();
 
-  renderShadow();
+  if (Game.staticShadowDirty) { renderStaticShadow(); Game.staticShadowDirty = false; }
+  renderDynamicShadow();
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, R.W, R.H);
@@ -426,6 +472,7 @@ function renderFrame() {
   gl.uniform3f(mp.u.uBandCol, 1.4 * bi, 1.05 * bi, 0.5 * bi);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.atlas); gl.uniform1i(mp.u.uAtlas, 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.shadow.tex); gl.uniform1i(mp.u.uShadow, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.shadowDyn.tex); gl.uniform1i(mp.u.uShadowDyn, 3);
   gl.uniformMatrix4fv(mp.u.uModel, false, IDENT);
   gl.bindVertexArray(World.staticMesh.vao);
   gl.drawElements(gl.TRIANGLES, World.staticMesh.count, gl.UNSIGNED_INT, 0);

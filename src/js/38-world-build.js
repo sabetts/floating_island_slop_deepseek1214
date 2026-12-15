@@ -17,7 +17,7 @@ function addSteppingRock(mb, x, topY, z, r, seed, opts) {
   addMossPatch(mb, x + (rng() - 0.5) * r * 0.5, topY, z + (rng() - 0.5) * r * 0.5, r * 0.28, seed + 5, [0.88, 1.0, 0.82]);
   addGrassTuft(mb, x + (rng() - 0.5) * r * 0.7, topY, z + (rng() - 0.5) * r * 0.7, rng, 0.45, opts.grassCol);
   if (opts.tree) {
-    const style = opts.tree, tt = style === 'dead' ? 3.0 : 3.6;
+    const style = opts.tree;
     addTree(mb, x, topY, z, rng, style, { scale: opts.treeScale || 0.8, leafCol: opts.leafCol, solid: opts.solidTree !== false });
     if (opts.solidTree === false) { /* no solid */ }
   }
@@ -134,7 +134,9 @@ function buildWorld() {
   const mainPond = buildMainPond(MB, mainIsl, rngF);
 
   // main nature
-  addKeepOut(mainIsl, 0, 27.4, 2.6);
+  addKeepOut(mainIsl, 0, 28.0, 4.2);
+  addKeepOut(mainIsl, 5.5, 21.3, 5.8);
+  addKeepOut(mainIsl, 2.2, 15.2, 2.0);
   const rngM = makeRng(1011);
   {
     const t1 = [-4, -23]; addTree(MB, t1[0], mainIsl.topFn(t1[0], t1[1]), t1[1], rngM, 'oak', { scale: 1.65, leafCol: [0.86, 1.08, 0.74] }); addKeepOut(mainIsl, t1[0], t1[1], 3.2);
@@ -221,9 +223,9 @@ function buildWorld() {
   // ======================= CRYPT ISLE =======================
   const cryptIsl = makeIsland({ id: 'crypt', name: 'Haunted Crypt', x: 0, y: 4, z: 86, r: 19, seed: 505, noiseAmp: 0.1, keepOut: [], bumps: [] });
   buildIslandTerrain(MB, cryptIsl, {
-    rings: 12, segs: 60, depth: 1.35, spikes: 9, rockTile: TILE.DARKROCK, topColor: [0.6, 0.65, 0.72], underCol: [0.62, 0.6, 0.74],
+    rings: 12, segs: 60, depth: 1.35, spikes: 9, rockTile: TILE.DARKROCK, topColor: [0.46, 0.49, 0.52], underCol: [0.62, 0.6, 0.74],
     topColFn: (function () {
-      const base = topColorDefault(cryptIsl, [0.66, 0.72, 0.74]);
+      const base = topColorDefault(cryptIsl, [0.5, 0.52, 0.54]);
       return (x, z, y) => {
         const c = base(x, z, y);
         const n = fbm2(x * 0.13 + 7, z * 0.13, cryptIsl.seed + 4, 2);
@@ -238,7 +240,7 @@ function buildWorld() {
   scatterTrees(MB, cryptIsl, rngCr, 2, ['dead'], { scale: 0.95, margin: 0.8, spacing: 4.5, maxR: 17 });
   scatterRocks(MB, cryptIsl, rngCr, 10, { min: 0.45, max: 1.2, tile: TILE.DARKROCK, col: [0.72, 0.7, 0.86], moss: 0.25, margin: 0.4 });
   scatterMoss(MB, cryptIsl, rngCr, 12, 0.3);
-  scatterGrass(MB, cryptIsl, rngCr, 65, { col: [0.74, 0.78, 0.62] });
+  scatterGrass(MB, cryptIsl, rngCr, 55, { col: [0.6, 0.62, 0.52], height: 0.42 });
   scatterFlowers(MB, cryptIsl, rngCr, 12, [[0.86, 0.9, 1.1], [0.8, 1.1, 0.95]], 0.6);
   scatterBushes(MB, cryptIsl, rngCr, 3, [0.64, 0.74, 0.76]);
   scatterVines(MB, cryptIsl, rngCr, 26, [Math.PI / 2], { skipWidth: 0.35, maxLen: 6.5, col: [0.6, 0.68, 0.62] });
@@ -303,5 +305,14 @@ function buildWorld() {
     lights: { cave: caveInfo.light, temple: templeInfo.light, crypt: cryptInfo.light }
   };
   World.ambientEmitters = { smoke: World.smokeEmitters, flames: World.flames };
+  // water zones for splash audio/fx
+  World.waterZones = [
+    { x: mainIsl.x - 16, z: mainIsl.z + 13, r: 4.2, y: mainIsl.y - 0.2 },
+    { x: 0, z: 0, r: 0, y: 0 }
+  ];
+  for (let d = 3.8; d <= 12.2; d += 1.0) {
+    World.waterZones.push({ x: (mainIsl.x - 16) - 0.6 * d, z: (mainIsl.z + 13) + 0.8 * d, r: 1.45, y: mainIsl.y - 0.22 });
+  }
+  World.waterZones.push({ x: caveInfo.pool.x, z: caveInfo.pool.z, r: 3.25, y: caveInfo.poolY, pool: true });
   return World.info;
 }
