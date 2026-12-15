@@ -35,7 +35,7 @@
           const clear = cameraClearDistance(tx, ty, tz, ox / olen, oy / olen, oz / olen, olen);
           const sc = clear / olen;
           let dx = tx + ox * sc, dy = ty + oy * sc, dz = tz + oz * sc;
-          const gc = groundAt(dx, dz, 1e9);
+          const gc = groundAt(dx, dz, dy + 0.5);
           if (gc > -1e8 && dy < gc + 0.5) dy = gc + 0.5;
           P.camPos.x = dx; P.camPos.y = dy; P.camPos.z = dz;
         }

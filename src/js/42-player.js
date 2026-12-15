@@ -62,13 +62,13 @@ function pointInSolidAt(x, y, z, pad) {
   return false;
 }
 function cameraClearDistance(tx, ty, tz, dx, dy, dz, maxDist) {
-  const steps = 12;
-  for (let i = 2; i <= steps; i++) {
+  const steps = 24;
+  for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const x = tx + dx * maxDist * t, y = ty + dy * maxDist * t, z = tz + dz * maxDist * t;
     let blocked = pointInSolidAt(x, y, z, 0.24);
-    if (!blocked) { const g = groundAt(x, z, 1e9); if (g > -1e8 && y < g + 0.3) blocked = true; }
-    if (blocked) return Math.max(1.15, maxDist * (i - 1) / steps - 0.12);
+    if (!blocked) { const g = groundAt(x, z, y + 0.3); if (g > -1e8 && y < g + 0.3) blocked = true; }
+    if (blocked) return Math.max(0.35, maxDist * (i - 1) / steps - 0.12);
   }
   return maxDist;
 }
@@ -208,7 +208,7 @@ function updatePlayer(dt, inp) {
     const clear = cameraClearDistance(tx, ty, tz, ox / olen, oy / olen, oz / olen, olen);
     const sc = clear / olen;
     let dx = tx + ox * sc, dy = ty + oy * sc, dz = tz + oz * sc;
-    const gc = groundAt(dx, dz, 1e9);
+    const gc = groundAt(dx, dz, dy + 0.5);
     if (gc > -1e8 && dy < gc + 0.5) dy = gc + 0.5;
     const curDist = Math.hypot(P.camPos.x - tx, P.camPos.y - ty, P.camPos.z - tz);
     const pulling = clear < curDist - 0.05;
