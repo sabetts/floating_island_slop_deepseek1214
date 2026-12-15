@@ -11,6 +11,12 @@ const World = {
   islandsById: {}
 };
 
+function islandEdge(seed, a) {
+  return 1.032 + (fbm2(Math.cos(a) * 2.1 + seed, Math.sin(a) * 2.1, seed + 3, 3) - 0.5) * 0.07;
+}
+function islandRadiusAt(isl, x, z) {
+  return isl.r * islandEdge(isl.seed, Math.atan2(z - isl.z, x - isl.x));
+}
 function makeIsland(def) {
   const isl = Object.assign({}, def);
   isl.walkR = def.walkR || def.r * 0.985;
@@ -66,8 +72,10 @@ function groundAt(x, z, maxY) {
   let best = -Infinity;
   for (let i = 0; i < World.islands.length; i++) {
     const isl = World.islands[i];
-    const dx = x - isl.x, dz = z - isl.z;
-    if (dx * dx + dz * dz <= isl.walkR * isl.walkR) {
+    const dx = x - isl.x, dz = z - isl.z, d2 = dx * dx + dz * dz;
+    if (d2 > isl.r * isl.r * 1.14) continue;
+    const rimR = islandRadiusAt(isl, x, z);
+    if (d2 <= rimR * rimR) {
       const y = isl.topFn(x, z);
       if (y <= maxY && y > best) best = y;
     }
@@ -166,7 +174,7 @@ function resolveSolids(pos, radius) {
     const top = isl.topFn(pos.x, pos.z);
     if (pos.y >= top - 0.65) continue;
     const tDepth = clamp((top - pos.y - 0.3) / (isl.r * 1.3), 0, 1);
-    const hullR = isl.walkR * (1 - Math.pow(tDepth, 1.22) * 0.8);
+    const hullR = islandRadiusAt(isl, pos.x, pos.z) * (1 - Math.pow(tDepth, 1.22) * 0.8);
     const lim = hullR + radius + 0.14;
     if (d < lim) {
       if (d < 1e-4) { pos.x += lim; }

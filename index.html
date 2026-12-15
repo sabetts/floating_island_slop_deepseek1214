@@ -1899,6 +1899,12 @@ const World = {
   islandsById: {}
 };
 
+function islandEdge(seed, a) {
+  return 1.032 + (fbm2(Math.cos(a) * 2.1 + seed, Math.sin(a) * 2.1, seed + 3, 3) - 0.5) * 0.07;
+}
+function islandRadiusAt(isl, x, z) {
+  return isl.r * islandEdge(isl.seed, Math.atan2(z - isl.z, x - isl.x));
+}
 function makeIsland(def) {
   const isl = Object.assign({}, def);
   isl.walkR = def.walkR || def.r * 0.985;
@@ -1954,8 +1960,10 @@ function groundAt(x, z, maxY) {
   let best = -Infinity;
   for (let i = 0; i < World.islands.length; i++) {
     const isl = World.islands[i];
-    const dx = x - isl.x, dz = z - isl.z;
-    if (dx * dx + dz * dz <= isl.walkR * isl.walkR) {
+    const dx = x - isl.x, dz = z - isl.z, d2 = dx * dx + dz * dz;
+    if (d2 > isl.r * isl.r * 1.14) continue;
+    const rimR = islandRadiusAt(isl, x, z);
+    if (d2 <= rimR * rimR) {
       const y = isl.topFn(x, z);
       if (y <= maxY && y > best) best = y;
     }
@@ -2054,7 +2062,7 @@ function resolveSolids(pos, radius) {
     const top = isl.topFn(pos.x, pos.z);
     if (pos.y >= top - 0.65) continue;
     const tDepth = clamp((top - pos.y - 0.3) / (isl.r * 1.3), 0, 1);
-    const hullR = isl.walkR * (1 - Math.pow(tDepth, 1.22) * 0.8);
+    const hullR = islandRadiusAt(isl, pos.x, pos.z) * (1 - Math.pow(tDepth, 1.22) * 0.8);
     const lim = hullR + radius + 0.14;
     if (d < lim) {
       if (d < 1e-4) { pos.x += lim; }
@@ -2110,7 +2118,7 @@ function buildIslandTerrain(mb, isl, o) {
   const topColFn = o.topColFn || topColorDefault(isl, o.topColor || [0.96, 1.0, 0.88]);
   const rockCol = o.underCol || [0.88, 0.84, 0.8];
   const underRings = o.underRings || 9;
-  const edge = (a) => 1.032 + (fbm2(Math.cos(a) * 2.1 + isl.seed, Math.sin(a) * 2.1, isl.seed + 3, 3) - 0.5) * 0.07;
+  const edge = (a) => islandEdge(isl.seed, a);
 
   // ---------- top surface ----------
   const grid = [];
@@ -3424,7 +3432,7 @@ function buildCave(mb, isl) {
   {
     const stx = Pc.x + dirX * 1.95, stz = Pc.z + dirZ * 1.95;
     mb.rock(stx, baseY + 0.14, stz, 0.82, 0.5, 0.82, 12.3, TILE.ROCK, [0.64, 0.74, 0.8], { jitter: 0.22 });
-    addPlatformDisc(stx, stz, 0.72, baseY + 0.3, 'stone');
+    addPlatformDisc(stx, stz, 0.82, baseY + 0.3, 'stone');
   }
   // stalactites
   for (let i = 0; i < 14; i++) {
@@ -3791,7 +3799,7 @@ function buildBridge(mainIsl, cryptIsl) {
     mb.pop();
   }
   const mesh = uploadMesh(mb);
-  const strip = addStrip(0, z0 - 0.1, y0, 0, z1 + 0.1, y1, 2.0, 'bridge', () => Game.bridgeReady, arch);
+  const strip = addStrip(0, z0 - 0.1, y0, 0, z1 + 0.1, y1, 2.25, 'bridge', () => Game.bridgeReady, arch);
   return { mesh, z0, z1, y0, y1, arch, strip, yAt };
 }
 
@@ -3806,8 +3814,8 @@ function addSteppingRock(mb, x, topY, z, r, seed, opts) {
   const topTile = opts.topTile !== undefined ? opts.topTile : TILE.GRASS;
   const topCol = opts.topCol || [0.9, 0.95, 0.8];
   mb.rock(x, topY - r * 0.52, z, r * 1.02, r * 0.52, r * 1.02, seed, opts.rockTile !== undefined ? opts.rockTile : TILE.ROCK, opts.underCol || [0.86, 0.84, 0.8], { jitter: 0.3 });
-  mb.lathe(x, topY - 0.22, z, [[r * 0.8, 0], [r * 0.82, 0.1], [r * 0.76, 0.22]], 18, topTile, topCol, { uvScale: 1.8, caps: true, capCol: topCol });
-  addPlatformDisc(x, z, r * 0.8, topY, 'grass');
+  mb.lathe(x, topY - 0.22, z, [[r * 0.86, 0], [r * 0.9, 0.1], [r * 0.9, 0.22]], 18, topTile, topCol, { uvScale: 1.8, caps: true, capCol: topCol });
+  addPlatformDisc(x, z, r * 0.9, topY, 'grass');
   // hanging little spikes
   for (let i = 0; i < 2; i++) {
     const a = rng() * TAU, d = rng() * r * 0.4;

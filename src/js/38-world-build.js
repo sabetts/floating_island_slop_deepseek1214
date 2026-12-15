@@ -7,8 +7,8 @@ function addSteppingRock(mb, x, topY, z, r, seed, opts) {
   const topTile = opts.topTile !== undefined ? opts.topTile : TILE.GRASS;
   const topCol = opts.topCol || [0.9, 0.95, 0.8];
   mb.rock(x, topY - r * 0.52, z, r * 1.02, r * 0.52, r * 1.02, seed, opts.rockTile !== undefined ? opts.rockTile : TILE.ROCK, opts.underCol || [0.86, 0.84, 0.8], { jitter: 0.3 });
-  mb.lathe(x, topY - 0.22, z, [[r * 0.8, 0], [r * 0.82, 0.1], [r * 0.76, 0.22]], 18, topTile, topCol, { uvScale: 1.8, caps: true, capCol: topCol });
-  addPlatformDisc(x, z, r * 0.8, topY, 'grass');
+  mb.lathe(x, topY - 0.22, z, [[r * 0.86, 0], [r * 0.9, 0.1], [r * 0.9, 0.22]], 18, topTile, topCol, { uvScale: 1.8, caps: true, capCol: topCol });
+  addPlatformDisc(x, z, r * 0.9, topY, 'grass');
   // hanging little spikes
   for (let i = 0; i < 2; i++) {
     const a = rng() * TAU, d = rng() * r * 0.4;

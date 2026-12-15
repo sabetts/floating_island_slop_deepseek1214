@@ -288,6 +288,6 @@ function buildBridge(mainIsl, cryptIsl) {
     mb.pop();
   }
   const mesh = uploadMesh(mb);
-  const strip = addStrip(0, z0 - 0.1, y0, 0, z1 + 0.1, y1, 2.0, 'bridge', () => Game.bridgeReady, arch);
+  const strip = addStrip(0, z0 - 0.1, y0, 0, z1 + 0.1, y1, 2.25, 'bridge', () => Game.bridgeReady, arch);
   return { mesh, z0, z1, y0, y1, arch, strip, yAt };
 }

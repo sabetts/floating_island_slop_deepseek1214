@@ -34,7 +34,7 @@ function buildIslandTerrain(mb, isl, o) {
   const topColFn = o.topColFn || topColorDefault(isl, o.topColor || [0.96, 1.0, 0.88]);
   const rockCol = o.underCol || [0.88, 0.84, 0.8];
   const underRings = o.underRings || 9;
-  const edge = (a) => 1.032 + (fbm2(Math.cos(a) * 2.1 + isl.seed, Math.sin(a) * 2.1, isl.seed + 3, 3) - 0.5) * 0.07;
+  const edge = (a) => islandEdge(isl.seed, a);
 
   // ---------- top surface ----------
   const grid = [];

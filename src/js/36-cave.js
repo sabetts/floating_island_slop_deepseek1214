@@ -172,7 +172,7 @@ function buildCave(mb, isl) {
   {
     const stx = Pc.x + dirX * 1.95, stz = Pc.z + dirZ * 1.95;
     mb.rock(stx, baseY + 0.14, stz, 0.82, 0.5, 0.82, 12.3, TILE.ROCK, [0.64, 0.74, 0.8], { jitter: 0.22 });
-    addPlatformDisc(stx, stz, 0.72, baseY + 0.3, 'stone');
+    addPlatformDisc(stx, stz, 0.82, baseY + 0.3, 'stone');
   }
   // stalactites
   for (let i = 0; i < 14; i++) {
