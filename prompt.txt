@@ -6,6 +6,9 @@ windmill, agricultural dwellings, a temple, birds and other critters,
 fog and clouds, waterfalls, rocks, moss, vines, trees. and there
 should be a cave with a magical pool of water in it.
 
+everything should be procedurally generated - textures, meshes,
+animations, sounds, etc.
+
 player should be able to control movement and perform a jump and
 double-jump, and then hold down jump button to activate glider. all
 areas must be accessible with these controls. let's have follow and
