@@ -15,7 +15,8 @@ const Game = {
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false, sprint: false, lastForwardTap: -1
+  pointerLocked: false, sprint: false, lastForwardTap: -1,
+  touchX: 0, touchZ: 0, touchJumpHeld: false
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -55,9 +56,15 @@ function setupUI() {
   const endEl = document.getElementById('end');
   const endBtn = document.getElementById('endBtn');
   intro.addEventListener('click', (e) => { e.stopPropagation(); startExperience(); });
+  intro.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault(); e.stopPropagation();
+    startExperience();
+  });
   canvas.addEventListener('click', () => {
     if (!Game.started) return;
     if (Game.endingOverlay) return;
+    if (TouchUI.mode === 'touch') return;
     if (!Input.pointerLocked && canvas.requestPointerLock) {
       try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { }
     }
@@ -65,8 +72,9 @@ function setupUI() {
   if (endBtn) endBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     Game.endingOverlay = false;
+    document.body.classList.remove('ending');
     endEl.classList.remove('show');
-    if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+    if (TouchUI.mode !== 'touch' && canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   });
   document.addEventListener('pointerlockchange', () => {
     Input.pointerLocked = document.pointerLockElement === canvas;
@@ -75,13 +83,17 @@ function setupUI() {
   });
   document.addEventListener('mousemove', (e) => {
     if (!Game.started) return;
+    if (TouchUI.mode === 'touch') return;
     if (Input.dragging && !Input.pointerLocked) Game.usedDragLook = true;
     if (Input.pointerLocked || Input.dragging) {
       Input.mouseDX += e.movementX || 0;
       Input.mouseDY += e.movementY || 0;
     }
   });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 0) Input.dragging = true; });
+  canvas.addEventListener('mousedown', (e) => {
+    if (TouchUI.mode === 'touch') return;
+    if (e.button === 0) Input.dragging = true;
+  });
   window.addEventListener('mouseup', () => { Input.dragging = false; });
   canvas.addEventListener('wheel', (e) => {
     if (!Game.started) return;
@@ -95,7 +107,8 @@ function updateResumeHint() {
   const el = document.getElementById('resume');
   if (!el) return;
   const supported = !!(R.canvas && R.canvas.requestPointerLock);
-  const show = supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
+  const touch = TouchUI.mode === 'touch';
+  const show = !touch && supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
   el.classList.toggle('show', show);
 }
 
@@ -110,6 +123,7 @@ function refreshRelicHud() {
 function startExperience() {
   if (Game.started) return;
   Game.started = true;
+  document.body.classList.add('playing');
   AudioSys.start();
   const intro = document.getElementById('intro');
   if (intro) intro.classList.add('hidden');
@@ -118,13 +132,31 @@ function startExperience() {
   Game.hintT = 0;
   Game.resumedHideT = Game.time + 12;
   const canvas = R.canvas;
-  if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+  if (TouchUI.mode !== 'touch' && canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   updateResumeHint();
+}
+
+function togglePlayerView() {
+  if (!Game.started || Game.endingOverlay) return;
+  Player.firstPerson = !Player.firstPerson;
+  document.body.classList.toggle('fp', Player.firstPerson);
+}
+
+function toggleSound() {
+  const mm = AudioSys.toggleMute();
+  document.body.classList.toggle('muted', !!mm);
+  const btn = document.getElementById('btnSound');
+  if (btn) {
+    btn.textContent = mm ? 'sound off' : 'sound';
+    btn.setAttribute('aria-pressed', mm ? 'true' : 'false');
+  }
+  return mm;
 }
 
 // ------------------------------- input --------------------------------------
 function setupInput(canvas) {
   window.addEventListener('keydown', (e) => {
+    setInputMode('desktop');
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     Input.keys[e.code] = true;
@@ -134,37 +166,40 @@ function setupInput(canvas) {
       Input.lastForwardTap = now;
     }
     if (e.code === 'Space') Input.jumpPressed = true;
-    if (e.code === 'KeyC' || e.code === 'KeyV') {
-      if (Game.started && !Game.endingOverlay) {
-        Player.firstPerson = !Player.firstPerson;
-        document.body.classList.toggle('fp', Player.firstPerson);
-      }
-    }
-    if (e.code === 'KeyM') { const mm = AudioSys.toggleMute(); document.body.classList.toggle('muted', !!mm); }
+    if (e.code === 'KeyC' || e.code === 'KeyV') togglePlayerView();
+    if (e.code === 'KeyM') toggleSound();
     if (e.code === 'Enter' && !Game.started) startExperience();
     if (e.code === 'Escape' && Game.endingOverlay) {
       const endEl = document.getElementById('end');
       if (endEl) endEl.classList.remove('show');
-      Game.endingOverlay = false; updateResumeHint();
+      Game.endingOverlay = false;
+      document.body.classList.remove('ending');
+      updateResumeHint();
     }
   });
   window.addEventListener('keyup', (e) => {
     Input.keys[e.code] = false;
     if (!Input.keys['KeyW'] && !Input.keys['ArrowUp']) Input.sprint = false;
   });
-  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; });
+  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; if (typeof clearTouchInput === 'function') clearTouchInput(); });
 }
 
 function gatherInput() {
   const k = Input.keys;
   const frozen = !Game.started || Game.endingOverlay;
-  const moveZ = frozen ? 0 : ((k['KeyW'] || k['ArrowUp'] ? 1 : 0) - (k['KeyS'] || k['ArrowDown'] ? 1 : 0));
-  const moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
+  const touch = TouchUI.mode === 'touch';
+  const tx = (!frozen && touch) ? Input.touchX : 0;
+  const tz = (!frozen && touch) ? Input.touchZ : 0;
+  let moveZ = frozen ? 0 : ((k['KeyW'] || k['ArrowUp'] ? 1 : 0) - (k['KeyS'] || k['ArrowDown'] ? 1 : 0));
+  let moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
+  moveX += tx; moveZ += tz;
+  const ml = Math.hypot(moveX, moveZ);
+  if (ml > 1) { moveX /= ml; moveZ /= ml; }
   const inp = {
     moveX, moveZ,
-    sprint: frozen ? false : (Input.sprint && moveZ > 0),
+    sprint: frozen ? false : ((Input.sprint && moveZ > 0) || (touch && TouchUI.sprint && tz > 0.3)),
     jumpPressed: frozen ? false : Input.jumpPressed,
-    jumpHeld: frozen ? false : !!k['Space'],
+    jumpHeld: frozen ? false : (!!k['Space'] || (touch && Input.touchJumpHeld)),
     mouseDX: frozen ? 0 : Input.mouseDX,
     mouseDY: frozen ? 0 : Input.mouseDY,
     wheel: frozen ? 0 : Input.wheel
@@ -249,7 +284,7 @@ function updateGame(dt) {
   }
   if (Game.endingShown && Game.endingAt > 0 && t >= Game.endingAt && !Game.endingOverlay) {
     const endEl = document.getElementById('end');
-    if (endEl) { endEl.classList.add('show'); Game.endingOverlay = true; }
+    if (endEl) { endEl.classList.add('show'); Game.endingOverlay = true; document.body.classList.add('ending'); if (typeof clearTouchInput === 'function') clearTouchInput(); }
     Game.endingAt = -1;
     if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }
     updateResumeHint();

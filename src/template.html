@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Aetherfall — Isles in the Sky</title>
 <style>/*__STYLE__*/</style>
 </head>
@@ -16,6 +16,14 @@
 <div id="hint">W A S D &nbsp;move, double-tap W to run&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom</div>
 <div id="resume">click to look around</div>
 <div id="mute">sound off</div>
+<div id="touch">
+  <div id="joy" aria-hidden="true"><div id="joyKnob"></div></div>
+  <div id="touchBtns">
+    <button id="btnView" type="button" aria-label="Toggle camera view">view</button>
+    <button id="btnSound" type="button" aria-label="Toggle sound" aria-pressed="false">sound</button>
+  </div>
+  <button id="btnJump" type="button" aria-label="Jump, double jump, hold to glide">jump</button>
+</div>
 <div id="flash"></div>
 <div id="intro">
   <div class="intro-inner">

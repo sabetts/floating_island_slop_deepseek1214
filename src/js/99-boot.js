@@ -9,6 +9,7 @@
     buildWorld();
     initPlayerModel();
     initPlayer(World.info.spawn);
+    setupTouchControls();
     setupInput(canvas);
     setupUI();
     initAmbientState();
@@ -16,8 +17,8 @@
     computeShadowVP();
     console.log('World ready. Static vertices:', World.vertexCount, 'platforms:', World.platforms.length, 'solids:', World.solids.length);
     window.__fi = {
-      Game, Player, World, Input, R, FX, AudioSys, Particles, Emit,
-      startExperience, collectTreasure, triggerEnding, respawnPlayer,
+      Game, Player, World, Input, R, FX, AudioSys, Particles, Emit, TouchUI,
+      startExperience, collectTreasure, triggerEnding, respawnPlayer, setInputMode, clearTouchInput,
       teleport(x, y, z) { Player.pos.x = x; Player.pos.y = y; Player.pos.z = z; Player.vel.x = Player.vel.y = Player.vel.z = 0; Player.grounded = false; },
       giveTreasure(id) { const tr = World.treasures.find(v => v.id === id); if (tr) collectTreasure(tr); },
       setCamera(yaw, pitch) { Player.camYaw = yaw; Player.camPitch = pitch; },

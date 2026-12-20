@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Aetherfall — Isles in the Sky</title>
 <style>html, body {
   margin: 0; padding: 0; height: 100%; overflow: hidden;
@@ -10,10 +10,11 @@
   font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif;
   -webkit-font-smoothing: antialiased;
   user-select: none; -webkit-user-select: none;
-  touch-action: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none; overscroll-behavior: none;
 }
 #scene {
-  position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+  position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block;
   outline: none;
 }
 #vignette {
@@ -122,6 +123,70 @@ body.muted #mute { display: block; }
   color: #ffd4d4; background: rgba(40,4,8,0.82); padding: 10px 14px; border-radius: 3px;
   max-width: 72vw; font: 13px/1.4 Consolas, monospace; white-space: pre-wrap;
 }
+
+/* ---------------- touch controls ---------------- */
+#touch { display: none; position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+body[data-input="touch"].playing:not(.ending) #touch { display: block; }
+body[data-input="touch"] #resume { display: none; }
+body[data-input="touch"] #mute { display: none !important; }
+body[data-input="touch"] #hint {
+  top: calc(56px + env(safe-area-inset-top, 0px)); bottom: auto;
+  font-size: 11px; letter-spacing: 0.05em; line-height: 1.55; max-width: min(80vw, 430px);
+}
+body[data-input="touch"] #hud { top: calc(18px + env(safe-area-inset-top, 0px)); }
+#joy {
+  position: absolute; left: calc(22px + env(safe-area-inset-left, 0px));
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  width: 124px; height: 124px; border-radius: 50%;
+  border: 1.5px solid rgba(255,238,196,0.3);
+  background: radial-gradient(circle, rgba(16,20,36,0.1) 0%, rgba(16,20,36,0.28) 72%, rgba(16,20,36,0.4) 100%);
+  box-shadow: inset 0 0 18px rgba(0,0,0,0.22), 0 2px 12px rgba(0,0,0,0.18);
+  pointer-events: auto; touch-action: none;
+}
+#joy.active { border-color: rgba(255,238,196,0.58); }
+#joyKnob {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%; border: 1px solid rgba(255,238,196,0.6);
+  background: radial-gradient(circle at 38% 34%, rgba(255,246,220,0.82), rgba(255,222,152,0.42) 62%, rgba(180,130,70,0.35));
+  box-shadow: 0 3px 10px rgba(0,0,0,0.35), 0 0 14px rgba(255,220,150,0.18);
+  pointer-events: none;
+}
+#btnJump {
+  position: absolute; right: calc(26px + env(safe-area-inset-right, 0px));
+  bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  width: 96px; height: 96px; padding: 0; border-radius: 50%;
+  border: 1.5px solid rgba(255,238,196,0.45);
+  background: radial-gradient(circle at 38% 32%, rgba(255,244,214,0.24), rgba(16,20,36,0.34) 70%, rgba(16,20,36,0.48));
+  color: rgba(255,248,234,0.9); font-family: inherit; font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.22), inset 0 0 16px rgba(255,220,150,0.08);
+  pointer-events: auto; touch-action: none; cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+#btnJump.down {
+  transform: scale(0.93); border-color: rgba(255,238,196,0.85);
+  background: radial-gradient(circle at 38% 32%, rgba(255,236,190,0.42), rgba(16,20,36,0.36) 74%, rgba(16,20,36,0.5));
+}
+#touchBtns {
+  position: absolute; top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  display: flex; gap: 8px;
+}
+#touchBtns button {
+  min-height: 36px; padding: 0 14px; border-radius: 18px;
+  border: 1px solid rgba(255,238,196,0.38); background: rgba(12,18,34,0.34);
+  color: rgba(255,248,234,0.86); font-family: inherit; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  pointer-events: auto; touch-action: none; cursor: pointer;
+}
+#touchBtns button:active { background: rgba(255,236,200,0.16); border-color: rgba(255,238,196,0.75); }
+@media (max-height: 430px) {
+  #joy { width: 108px; height: 108px; }
+  #joyKnob { width: 46px; height: 46px; }
+  #btnJump { width: 82px; height: 82px; }
+}
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
@@ -142,6 +207,14 @@ body.muted #mute { display: block; }
 <div id="hint">W A S D &nbsp;move, double-tap W to run&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom</div>
 <div id="resume">click to look around</div>
 <div id="mute">sound off</div>
+<div id="touch">
+  <div id="joy" aria-hidden="true"><div id="joyKnob"></div></div>
+  <div id="touchBtns">
+    <button id="btnView" type="button" aria-label="Toggle camera view">view</button>
+    <button id="btnSound" type="button" aria-label="Toggle sound" aria-pressed="false">sound</button>
+  </div>
+  <button id="btnJump" type="button" aria-label="Jump, double jump, hold to glide">jump</button>
+</div>
 <div id="flash"></div>
 <div id="intro">
   <div class="intro-inner">
@@ -1403,6 +1476,7 @@ function initRenderer(canvas) {
   R.sprites = sp; R.spriteCanvas = spCv;
 
   // shadow maps: static world (cached) + dynamic casters (per frame)
+  R.shadowSize = TouchUI.mode === 'touch' ? 1024 : 2048;
   const S = R.shadowSize;
   R.shadow = makeShadowFBO(gl, S);
   R.shadowDyn = makeShadowFBO(gl, S);
@@ -1419,11 +1493,14 @@ function initRenderer(canvas) {
 
   resizeRenderer();
   window.addEventListener('resize', resizeRenderer);
+  window.addEventListener('orientationchange', resizeRenderer);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
 }
 
 function resizeRenderer() {
   if (!R.gl) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+  const maxDpr = (typeof TouchUI !== 'undefined' && TouchUI.mode === 'touch') ? 1.25 : 1.6;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const w = Math.max(1, Math.floor(window.innerWidth * dpr));
   const h = Math.max(1, Math.floor(window.innerHeight * dpr));
   if (R.canvas.width !== w || R.canvas.height !== h) {
@@ -4930,6 +5007,241 @@ function getPlayerModelTransforms() {
 }
 
 
+// ===== 45-touch.js =====
+// ---------------------------------------------------------------------------
+// Touch controls + input-modality detection (touch vs desktop) + help copy
+// ---------------------------------------------------------------------------
+function _isTouchPrimary() {
+  try {
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    if ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia && !window.matchMedia('(any-pointer: fine)').matches) return true;
+  } catch (e) { }
+  return false;
+}
+
+const HELP_HTML = {
+  desktop: 'W A S D &nbsp;move, double-tap W to run&nbsp; &middot; &nbsp;Space&nbsp; jump, again to double-jump, hold to glide &nbsp;&middot;&nbsp; C&nbsp; view &nbsp;&middot;&nbsp; scroll&nbsp; zoom',
+  touch: 'left stick&nbsp; move, push far to run &nbsp;&middot;&nbsp; drag&nbsp; look &nbsp;&middot;&nbsp; jump button&nbsp; jump, again to double-jump, hold to glide'
+};
+const CTA_TEXT = { desktop: 'click to explore', touch: 'tap to explore' };
+
+const TouchUI = {
+  mode: 'desktop', initialized: false,
+  joy: { id: null, cx: 0, cy: 0 },
+  jumpId: null, lookId: null, lookX: 0, lookY: 0,
+  sprint: false, LOOK_SCALE: 2.2,
+  els: {}
+};
+TouchUI.mode = _isTouchPrimary() ? 'touch' : 'desktop';
+
+function _resetJoy() {
+  const T = TouchUI, els = T.els, joy = T.joy;
+  const id = joy.id;
+  joy.id = null;
+  if (id !== null && els.joy) {
+    try { els.joy.releasePointerCapture(id); } catch (e) { }
+  }
+  if (els.joy) els.joy.classList.remove('active');
+  if (els.knob) els.knob.style.transform = 'translate(-50%, -50%)';
+  T.sprint = false;
+  if (typeof Input !== 'undefined') { Input.touchX = 0; Input.touchZ = 0; }
+}
+
+function _resetJump() {
+  const T = TouchUI, els = T.els;
+  const id = T.jumpId;
+  T.jumpId = null;
+  if (id !== null && els.jump) {
+    try { els.jump.releasePointerCapture(id); } catch (e) { }
+  }
+  if (els.jump) els.jump.classList.remove('down');
+  if (typeof Input !== 'undefined') Input.touchJumpHeld = false;
+}
+
+function clearTouchInput() {
+  const T = TouchUI, els = T.els;
+  _resetJoy();
+  _resetJump();
+  const lid = T.lookId;
+  T.lookId = null;
+  if (lid !== null && els.canvas) {
+    try { els.canvas.releasePointerCapture(lid); } catch (e) { }
+  }
+  if (typeof Input !== 'undefined') Input.jumpPressed = false;
+}
+
+function applyHelpMode() {
+  const touch = TouchUI.mode === 'touch';
+  const hint = document.getElementById('hint');
+  if (hint) hint.innerHTML = touch ? HELP_HTML.touch : HELP_HTML.desktop;
+  const cta = document.querySelector('#intro .cta');
+  if (cta) cta.textContent = touch ? CTA_TEXT.touch : CTA_TEXT.desktop;
+  const resume = document.getElementById('resume');
+  if (resume && touch) resume.classList.remove('show');
+}
+
+function setInputMode(mode) {
+  if (mode !== 'touch' && mode !== 'desktop') return;
+  if (TouchUI.mode === mode && TouchUI.initialized) return;
+  const prev = TouchUI.mode;
+  TouchUI.mode = mode;
+  TouchUI.initialized = true;
+  document.body.dataset.input = mode;
+  document.body.classList.toggle('touch', mode === 'touch');
+  if (mode === 'touch') {
+    Input.keys = {};
+    Input.dragging = false; Input.sprint = false; Input.lastForwardTap = -1; Input.jumpPressed = false;
+    if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }
+  } else {
+    clearTouchInput();
+  }
+  applyHelpMode();
+  if (prev !== mode && typeof resizeRenderer === 'function') resizeRenderer();
+  if (typeof updateResumeHint === 'function' && typeof Game !== 'undefined') updateResumeHint();
+}
+
+function _updateJoy(clientX, clientY) {
+  const T = TouchUI, els = T.els, joy = T.joy;
+  const dx = clientX - joy.cx, dy = clientY - joy.cy;
+  const dist = Math.hypot(dx, dy);
+  const R = Math.max(24, (els.joy.clientWidth - els.knob.clientWidth) * 0.5);
+  const cl = Math.min(1, dist / R);
+  const nx = dist > 1e-6 ? dx / dist : 0, ny = dist > 1e-6 ? dy / dist : 0;
+  els.knob.style.transform = 'translate(calc(-50% + ' + (nx * cl * R).toFixed(1) + 'px), calc(-50% + ' + (ny * cl * R).toFixed(1) + 'px))';
+  Input.touchX = nx * cl;
+  Input.touchZ = -ny * cl;
+  const mag = Math.hypot(Input.touchX, Input.touchZ);
+  if (T.sprint) T.sprint = !(mag < 0.78 || Input.touchZ < 0.5);
+  else T.sprint = mag > 0.9 && Input.touchZ > 0.65;
+}
+
+function setupTouchControls() {
+  const canvas = R.canvas;
+  const joy = document.getElementById('joy');
+  const knob = document.getElementById('joyKnob');
+  const jump = document.getElementById('btnJump');
+  const btnView = document.getElementById('btnView');
+  const btnSound = document.getElementById('btnSound');
+  TouchUI.els = { canvas, joy, knob, jump };
+
+  // ---- modality tracking: last-used input wins ----
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') setInputMode('touch');
+    else if (e.pointerType === 'mouse') setInputMode('desktop');
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setInputMode('desktop');
+  }, { capture: true, passive: true });
+
+  if (joy && knob) {
+    const endJoy = (e) => {
+      if (e.pointerId !== TouchUI.joy.id) return;
+      _resetJoy();
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      if (TouchUI.mode !== 'touch' || TouchUI.joy.id !== null) return;
+      if (!Game.started || Game.endingOverlay) return;
+      e.preventDefault(); e.stopPropagation();
+      const rect = joy.getBoundingClientRect();
+      TouchUI.joy.id = e.pointerId;
+      TouchUI.joy.cx = rect.left + rect.width * 0.5;
+      TouchUI.joy.cy = rect.top + rect.height * 0.5;
+      try { joy.setPointerCapture(e.pointerId); } catch (err) { }
+      joy.classList.add('active');
+      _updateJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== TouchUI.joy.id) return;
+      e.preventDefault();
+      _updateJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointerup', endJoy);
+    joy.addEventListener('pointercancel', endJoy);
+    joy.addEventListener('lostpointercapture', endJoy);
+  }
+
+  if (jump) {
+    const endJump = (e) => {
+      if (e.pointerId !== TouchUI.jumpId) return;
+      _resetJump();
+    };
+    jump.addEventListener('pointerdown', (e) => {
+      if (TouchUI.mode !== 'touch' || TouchUI.jumpId !== null) return;
+      if (!Game.started || Game.endingOverlay) return;
+      e.preventDefault(); e.stopPropagation();
+      TouchUI.jumpId = e.pointerId;
+      try { jump.setPointerCapture(e.pointerId); } catch (err) { }
+      jump.classList.add('down');
+      Input.jumpPressed = true;
+      Input.touchJumpHeld = true;
+    });
+    jump.addEventListener('pointerup', endJump);
+    jump.addEventListener('pointercancel', endJump);
+    jump.addEventListener('lostpointercapture', endJump);
+  }
+
+  if (btnView) btnView.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (typeof togglePlayerView === 'function') togglePlayerView();
+  });
+  if (btnSound) btnSound.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (typeof toggleSound === 'function') toggleSound();
+  });
+
+  if (canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (TouchUI.mode !== 'touch' || e.pointerType === 'mouse') return;
+      if (!Game.started || Game.endingOverlay || TouchUI.lookId !== null) return;
+      e.preventDefault();
+      TouchUI.lookId = e.pointerId;
+      TouchUI.lookX = e.clientX; TouchUI.lookY = e.clientY;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== TouchUI.lookId) return;
+      e.preventDefault();
+      const dx = e.clientX - TouchUI.lookX, dy = e.clientY - TouchUI.lookY;
+      TouchUI.lookX = e.clientX; TouchUI.lookY = e.clientY;
+      if (TouchUI.mode === 'touch' && Game.started && !Game.endingOverlay) {
+        Input.mouseDX += dx * TouchUI.LOOK_SCALE;
+        Input.mouseDY += dy * TouchUI.LOOK_SCALE;
+      }
+    });
+    const endLook = (e) => {
+      if (e.pointerId !== TouchUI.lookId) return;
+      TouchUI.lookId = null;
+    };
+    canvas.addEventListener('pointerup', endLook);
+    canvas.addEventListener('pointercancel', endLook);
+    canvas.addEventListener('lostpointercapture', endLook);
+  }
+
+  // keep mobile Safari from pinch-zooming the page
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+  // release stuck input on focus loss / backgrounding
+  const resetAll = () => {
+    clearTouchInput();
+    Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1;
+    Input.mouseDX = 0; Input.mouseDY = 0; Input.wheel = 0;
+  };
+  window.addEventListener('blur', resetAll);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      resetAll();
+      if (TouchUI.mode === 'touch' && AudioSys.ctx && AudioSys.ctx.state === 'running') {
+        try { AudioSys.ctx.suspend(); } catch (e) { }
+      }
+    } else if (TouchUI.mode === 'touch' && Game.started) {
+      try { AudioSys.start(); } catch (e) { }
+    }
+  });
+
+  setInputMode(_isTouchPrimary() ? 'touch' : 'desktop');
+}
+
+
 // ===== 50-game.js =====
 ﻿// ---------------------------------------------------------------------------
 // Game orchestration: input, loop, rendering, state flow
@@ -4948,7 +5260,8 @@ const Game = {
 
 const Input = {
   keys: {}, mouseDX: 0, mouseDY: 0, wheel: 0, jumpPressed: false, dragging: false,
-  pointerLocked: false, sprint: false, lastForwardTap: -1
+  pointerLocked: false, sprint: false, lastForwardTap: -1,
+  touchX: 0, touchZ: 0, touchJumpHeld: false
 };
 
 const SUN_DIR = V3.norm([0.46, 0.7, 0.36]);
@@ -4988,9 +5301,15 @@ function setupUI() {
   const endEl = document.getElementById('end');
   const endBtn = document.getElementById('endBtn');
   intro.addEventListener('click', (e) => { e.stopPropagation(); startExperience(); });
+  intro.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault(); e.stopPropagation();
+    startExperience();
+  });
   canvas.addEventListener('click', () => {
     if (!Game.started) return;
     if (Game.endingOverlay) return;
+    if (TouchUI.mode === 'touch') return;
     if (!Input.pointerLocked && canvas.requestPointerLock) {
       try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { }
     }
@@ -4998,8 +5317,9 @@ function setupUI() {
   if (endBtn) endBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     Game.endingOverlay = false;
+    document.body.classList.remove('ending');
     endEl.classList.remove('show');
-    if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+    if (TouchUI.mode !== 'touch' && canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   });
   document.addEventListener('pointerlockchange', () => {
     Input.pointerLocked = document.pointerLockElement === canvas;
@@ -5008,13 +5328,17 @@ function setupUI() {
   });
   document.addEventListener('mousemove', (e) => {
     if (!Game.started) return;
+    if (TouchUI.mode === 'touch') return;
     if (Input.dragging && !Input.pointerLocked) Game.usedDragLook = true;
     if (Input.pointerLocked || Input.dragging) {
       Input.mouseDX += e.movementX || 0;
       Input.mouseDY += e.movementY || 0;
     }
   });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 0) Input.dragging = true; });
+  canvas.addEventListener('mousedown', (e) => {
+    if (TouchUI.mode === 'touch') return;
+    if (e.button === 0) Input.dragging = true;
+  });
   window.addEventListener('mouseup', () => { Input.dragging = false; });
   canvas.addEventListener('wheel', (e) => {
     if (!Game.started) return;
@@ -5028,7 +5352,8 @@ function updateResumeHint() {
   const el = document.getElementById('resume');
   if (!el) return;
   const supported = !!(R.canvas && R.canvas.requestPointerLock);
-  const show = supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
+  const touch = TouchUI.mode === 'touch';
+  const show = !touch && supported && Game.started && !Input.pointerLocked && !Game.endingOverlay && !Game.usedDragLook && Game.time < Game.resumedHideT;
   el.classList.toggle('show', show);
 }
 
@@ -5043,6 +5368,7 @@ function refreshRelicHud() {
 function startExperience() {
   if (Game.started) return;
   Game.started = true;
+  document.body.classList.add('playing');
   AudioSys.start();
   const intro = document.getElementById('intro');
   if (intro) intro.classList.add('hidden');
@@ -5051,13 +5377,31 @@ function startExperience() {
   Game.hintT = 0;
   Game.resumedHideT = Game.time + 12;
   const canvas = R.canvas;
-  if (canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+  if (TouchUI.mode !== 'touch' && canvas.requestPointerLock) { try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
   updateResumeHint();
+}
+
+function togglePlayerView() {
+  if (!Game.started || Game.endingOverlay) return;
+  Player.firstPerson = !Player.firstPerson;
+  document.body.classList.toggle('fp', Player.firstPerson);
+}
+
+function toggleSound() {
+  const mm = AudioSys.toggleMute();
+  document.body.classList.toggle('muted', !!mm);
+  const btn = document.getElementById('btnSound');
+  if (btn) {
+    btn.textContent = mm ? 'sound off' : 'sound';
+    btn.setAttribute('aria-pressed', mm ? 'true' : 'false');
+  }
+  return mm;
 }
 
 // ------------------------------- input --------------------------------------
 function setupInput(canvas) {
   window.addEventListener('keydown', (e) => {
+    setInputMode('desktop');
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     Input.keys[e.code] = true;
@@ -5067,37 +5411,40 @@ function setupInput(canvas) {
       Input.lastForwardTap = now;
     }
     if (e.code === 'Space') Input.jumpPressed = true;
-    if (e.code === 'KeyC' || e.code === 'KeyV') {
-      if (Game.started && !Game.endingOverlay) {
-        Player.firstPerson = !Player.firstPerson;
-        document.body.classList.toggle('fp', Player.firstPerson);
-      }
-    }
-    if (e.code === 'KeyM') { const mm = AudioSys.toggleMute(); document.body.classList.toggle('muted', !!mm); }
+    if (e.code === 'KeyC' || e.code === 'KeyV') togglePlayerView();
+    if (e.code === 'KeyM') toggleSound();
     if (e.code === 'Enter' && !Game.started) startExperience();
     if (e.code === 'Escape' && Game.endingOverlay) {
       const endEl = document.getElementById('end');
       if (endEl) endEl.classList.remove('show');
-      Game.endingOverlay = false; updateResumeHint();
+      Game.endingOverlay = false;
+      document.body.classList.remove('ending');
+      updateResumeHint();
     }
   });
   window.addEventListener('keyup', (e) => {
     Input.keys[e.code] = false;
     if (!Input.keys['KeyW'] && !Input.keys['ArrowUp']) Input.sprint = false;
   });
-  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; });
+  window.addEventListener('blur', () => { Input.keys = {}; Input.dragging = false; Input.jumpPressed = false; Input.sprint = false; Input.lastForwardTap = -1; if (typeof clearTouchInput === 'function') clearTouchInput(); });
 }
 
 function gatherInput() {
   const k = Input.keys;
   const frozen = !Game.started || Game.endingOverlay;
-  const moveZ = frozen ? 0 : ((k['KeyW'] || k['ArrowUp'] ? 1 : 0) - (k['KeyS'] || k['ArrowDown'] ? 1 : 0));
-  const moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
+  const touch = TouchUI.mode === 'touch';
+  const tx = (!frozen && touch) ? Input.touchX : 0;
+  const tz = (!frozen && touch) ? Input.touchZ : 0;
+  let moveZ = frozen ? 0 : ((k['KeyW'] || k['ArrowUp'] ? 1 : 0) - (k['KeyS'] || k['ArrowDown'] ? 1 : 0));
+  let moveX = frozen ? 0 : ((k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0));
+  moveX += tx; moveZ += tz;
+  const ml = Math.hypot(moveX, moveZ);
+  if (ml > 1) { moveX /= ml; moveZ /= ml; }
   const inp = {
     moveX, moveZ,
-    sprint: frozen ? false : (Input.sprint && moveZ > 0),
+    sprint: frozen ? false : ((Input.sprint && moveZ > 0) || (touch && TouchUI.sprint && tz > 0.3)),
     jumpPressed: frozen ? false : Input.jumpPressed,
-    jumpHeld: frozen ? false : !!k['Space'],
+    jumpHeld: frozen ? false : (!!k['Space'] || (touch && Input.touchJumpHeld)),
     mouseDX: frozen ? 0 : Input.mouseDX,
     mouseDY: frozen ? 0 : Input.mouseDY,
     wheel: frozen ? 0 : Input.wheel
@@ -5182,7 +5529,7 @@ function updateGame(dt) {
   }
   if (Game.endingShown && Game.endingAt > 0 && t >= Game.endingAt && !Game.endingOverlay) {
     const endEl = document.getElementById('end');
-    if (endEl) { endEl.classList.add('show'); Game.endingOverlay = true; }
+    if (endEl) { endEl.classList.add('show'); Game.endingOverlay = true; document.body.classList.add('ending'); if (typeof clearTouchInput === 'function') clearTouchInput(); }
     Game.endingAt = -1;
     if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }
     updateResumeHint();
@@ -5808,6 +6155,7 @@ function updateAmbient(dt, time) {
     buildWorld();
     initPlayerModel();
     initPlayer(World.info.spawn);
+    setupTouchControls();
     setupInput(canvas);
     setupUI();
     initAmbientState();
@@ -5815,8 +6163,8 @@ function updateAmbient(dt, time) {
     computeShadowVP();
     console.log('World ready. Static vertices:', World.vertexCount, 'platforms:', World.platforms.length, 'solids:', World.solids.length);
     window.__fi = {
-      Game, Player, World, Input, R, FX, AudioSys, Particles, Emit,
-      startExperience, collectTreasure, triggerEnding, respawnPlayer,
+      Game, Player, World, Input, R, FX, AudioSys, Particles, Emit, TouchUI,
+      startExperience, collectTreasure, triggerEnding, respawnPlayer, setInputMode, clearTouchInput,
       teleport(x, y, z) { Player.pos.x = x; Player.pos.y = y; Player.pos.z = z; Player.vel.x = Player.vel.y = Player.vel.z = 0; Player.grounded = false; },
       giveTreasure(id) { const tr = World.treasures.find(v => v.id === id); if (tr) collectTreasure(tr); },
       setCamera(yaw, pitch) { Player.camYaw = yaw; Player.camPitch = pitch; },

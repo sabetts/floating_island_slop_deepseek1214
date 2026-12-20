@@ -109,6 +109,7 @@ function initRenderer(canvas) {
   R.sprites = sp; R.spriteCanvas = spCv;
 
   // shadow maps: static world (cached) + dynamic casters (per frame)
+  R.shadowSize = TouchUI.mode === 'touch' ? 1024 : 2048;
   const S = R.shadowSize;
   R.shadow = makeShadowFBO(gl, S);
   R.shadowDyn = makeShadowFBO(gl, S);
@@ -125,11 +126,14 @@ function initRenderer(canvas) {
 
   resizeRenderer();
   window.addEventListener('resize', resizeRenderer);
+  window.addEventListener('orientationchange', resizeRenderer);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
 }
 
 function resizeRenderer() {
   if (!R.gl) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+  const maxDpr = (typeof TouchUI !== 'undefined' && TouchUI.mode === 'touch') ? 1.25 : 1.6;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const w = Math.max(1, Math.floor(window.innerWidth * dpr));
   const h = Math.max(1, Math.floor(window.innerHeight * dpr));
   if (R.canvas.width !== w || R.canvas.height !== h) {
