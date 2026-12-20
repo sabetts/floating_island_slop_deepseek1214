@@ -1,0 +1,18 @@
+{
+  "name": "aetherfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aetherfall — Isles in the Sky",
+  "scripts": {
+    "build": "node build.mjs",
+    "pretest": "node build.mjs",
+    "test": "playwright test",
+    "test:desktop": "playwright test tests/desktop.spec.js",
+    "test:mobile": "playwright test tests/mobile.spec.js tests/input-mode.spec.js",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

@@ -8,9 +8,11 @@ A rich, single-file 3D fantasy experience: explore floating islands, medieval vi
 
 **[Play Aetherfall in your browser](https://sabetts.github.io/floating_island_slop_deepseek1214/)**
 
-Or open `index.html` directly in a modern desktop browser. No build step or server is required.
+Or open `index.html` directly in a modern desktop or mobile browser. No build step or server is required.
 
 ## Controls
+
+### Desktop
 
 | Input | Action |
 | --- | --- |
@@ -21,6 +23,18 @@ Or open `index.html` directly in a modern desktop browser. No build step or serv
 | `C` / `V` | Toggle third-person / first-person view |
 | Scroll wheel | Zoom camera |
 | `M` | Mute / unmute sound |
+
+### Touch
+
+| Input | Action |
+| --- | --- |
+| Left stick | Move (push fully forward to run) |
+| Drag screen | Look around |
+| Jump button | Jump; tap again to double-jump; hold while airborne to glide |
+| `view` button | Toggle third-person / first-person view |
+| `sound` button | Mute / unmute sound |
+
+Help text, the intro prompt, and on-screen controls adapt to the input you last used, so touch devices only see touch help and desktop devices only see keyboard/mouse help.
 
 ## The World
 
@@ -39,6 +53,20 @@ node build.mjs
 ```
 
 Edit files under `src/` (`src/js/*.js`, `src/style.css`, `src/template.html`), then rebuild. Committing the built `index.html` keeps the page playable straight from the repo.
+
+## Testing
+
+Playwright specs under `tests/` cover desktop input, touch controls, input-modality help switching, and mobile quality scaling. They run against the built `index.html` using headless Chromium with software WebGL.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+On Linux hosts missing Chromium's system libraries, use `npx playwright install --with-deps chromium` (or `sudo` if needed). Focused runs are available via `npm run test:desktop` and `npm run test:mobile`.
+
+The game exposes debug hooks on `window.__fi` (player, input, renderer, mode switcher) that the tests use for assertions. Test helpers in `tests/helpers.js` drive real touch input through Chromium's CDP. The Playwright config runs headless tests with `DISPLAY` removed so a stale X11 environment can't break SwiftShader/WebGL initialization; headed runs keep it.
 
 ## Deployment
 
