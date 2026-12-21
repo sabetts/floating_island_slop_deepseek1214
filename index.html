@@ -5058,15 +5058,19 @@ function _resetJump() {
   if (typeof Input !== 'undefined') Input.touchJumpHeld = false;
 }
 
-function clearTouchInput() {
+function _resetLook() {
   const T = TouchUI, els = T.els;
+  const id = T.lookId;
+  T.lookId = null;
+  if (id !== null && els.canvas) {
+    try { els.canvas.releasePointerCapture(id); } catch (e) { }
+  }
+}
+
+function clearTouchInput() {
   _resetJoy();
   _resetJump();
-  const lid = T.lookId;
-  T.lookId = null;
-  if (lid !== null && els.canvas) {
-    try { els.canvas.releasePointerCapture(lid); } catch (e) { }
-  }
+  _resetLook();
   if (typeof Input !== 'undefined') Input.jumpPressed = false;
 }
 
@@ -5126,18 +5130,45 @@ function setupTouchControls() {
 
   // ---- modality tracking: last-used input wins ----
   window.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' || e.pointerType === 'pen') setInputMode('touch');
-    else if (e.pointerType === 'mouse') setInputMode('desktop');
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      // A new primary touch means any previously tracked pointer never delivered
+      // its release (e.g. a lost pointerup/cancel). Clear stale controls so a
+      // stuck joystick or held button can always recover on the next tap.
+      if (e.isPrimary) {
+        if (TouchUI.joy.id !== null) _resetJoy();
+        if (TouchUI.jumpId !== null) _resetJump();
+        if (TouchUI.lookId !== null) _resetLook();
+      }
+      setInputMode('touch');
+    } else if (e.pointerType === 'mouse') setInputMode('desktop');
   }, true);
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setInputMode('desktop');
   }, { capture: true, passive: true });
 
-  if (joy && knob) {
-    const endJoy = (e) => {
-      if (e.pointerId !== TouchUI.joy.id) return;
+  // Release controls from anywhere on the page, even if pointer capture failed
+  // or the release happens outside the control that received the press.
+  const endPointer = (e) => {
+    if (e.pointerId === TouchUI.joy.id) _resetJoy();
+    if (e.pointerId === TouchUI.jumpId) _resetJump();
+    if (e.pointerId === TouchUI.lookId) _resetLook();
+  };
+  window.addEventListener('pointerup', endPointer, true);
+  window.addEventListener('pointercancel', endPointer, true);
+  window.addEventListener('lostpointercapture', endPointer, true);
+
+  // Touch-event fallback: when the last finger lifts, no control may stay held.
+  const onTouchEnd = (e) => {
+    if (e.touches && e.touches.length === 0) {
       _resetJoy();
-    };
+      _resetJump();
+      _resetLook();
+    }
+  };
+  window.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+  window.addEventListener('touchcancel', onTouchEnd, { capture: true, passive: true });
+
+  if (joy && knob) {
     joy.addEventListener('pointerdown', (e) => {
       if (TouchUI.mode !== 'touch' || TouchUI.joy.id !== null) return;
       if (!Game.started || Game.endingOverlay) return;
@@ -5155,16 +5186,9 @@ function setupTouchControls() {
       e.preventDefault();
       _updateJoy(e.clientX, e.clientY);
     });
-    joy.addEventListener('pointerup', endJoy);
-    joy.addEventListener('pointercancel', endJoy);
-    joy.addEventListener('lostpointercapture', endJoy);
   }
 
   if (jump) {
-    const endJump = (e) => {
-      if (e.pointerId !== TouchUI.jumpId) return;
-      _resetJump();
-    };
     jump.addEventListener('pointerdown', (e) => {
       if (TouchUI.mode !== 'touch' || TouchUI.jumpId !== null) return;
       if (!Game.started || Game.endingOverlay) return;
@@ -5175,9 +5199,6 @@ function setupTouchControls() {
       Input.jumpPressed = true;
       Input.touchJumpHeld = true;
     });
-    jump.addEventListener('pointerup', endJump);
-    jump.addEventListener('pointercancel', endJump);
-    jump.addEventListener('lostpointercapture', endJump);
   }
 
   if (btnView) btnView.addEventListener('click', (e) => {
@@ -5208,13 +5229,6 @@ function setupTouchControls() {
         Input.mouseDY += dy * TouchUI.LOOK_SCALE;
       }
     });
-    const endLook = (e) => {
-      if (e.pointerId !== TouchUI.lookId) return;
-      TouchUI.lookId = null;
-    };
-    canvas.addEventListener('pointerup', endLook);
-    canvas.addEventListener('pointercancel', endLook);
-    canvas.addEventListener('lostpointercapture', endLook);
   }
 
   // keep mobile Safari from pinch-zooming the page

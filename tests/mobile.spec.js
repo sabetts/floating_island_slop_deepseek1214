@@ -74,6 +74,41 @@ test('joystick moves the player, full deflection sprints, release stops', async 
   await expectClean(page);
 });
 
+test('joystick recovers if a touch release is lost', async ({ page }) => {
+  await loadGame(page);
+  await page.locator('#intro').tap();
+  await expect(page.locator('#touch')).toBeVisible();
+
+  const box = await page.locator('#joy').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+
+  // Press and deflect the stick, then simulate a lost pointerup/pointercancel.
+  await page.evaluate(({ cx, cy }) => {
+    const joy = document.getElementById('joy');
+    joy.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerType: 'touch', pointerId: 41, isPrimary: true, bubbles: true, cancelable: true, clientX: cx, clientY: cy
+    }));
+    joy.dispatchEvent(new PointerEvent('pointermove', {
+      pointerType: 'touch', pointerId: 41, isPrimary: true, bubbles: true, cancelable: true, clientX: cx, clientY: cy - 50
+    }));
+  }, { cx, cy });
+  await expect.poll(() => page.evaluate(() => __fi.Input.touchZ)).toBeGreaterThan(0.5);
+  expect(await page.evaluate(() => document.getElementById('joy').classList.contains('active'))).toBe(true);
+
+  // The next primary tap anywhere must clear the stale joystick state.
+  await page.evaluate(() => {
+    document.body.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerType: 'touch', pointerId: 42, isPrimary: true, bubbles: true, cancelable: true, clientX: 200, clientY: 200
+    }));
+  });
+  await expect.poll(() => page.evaluate(() => ({
+    x: __fi.Input.touchX, z: __fi.Input.touchZ, sprint: __fi.TouchUI.sprint,
+    active: document.getElementById('joy').classList.contains('active')
+  }))).toEqual({ x: 0, z: 0, sprint: false, active: false });
+  expect(await page.locator('#joyKnob').evaluate((el) => el.style.transform)).toContain('-50%');
+  await expectClean(page);
+});
+
 test('dragging the canvas rotates the camera', async ({ page }) => {
   await loadGame(page);
   await page.locator('#intro').tap();
